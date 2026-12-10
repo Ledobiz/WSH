@@ -8,6 +8,7 @@ import prisma from "@/src/lib/prisma";
 import { requireAdmin } from "@/src/lib/auth-guard";
 import { paginateQuery } from "@/src/utils/pagination";
 import CertificateStatusEmail from "@/src/components/emails/CertificateStatusEmail";
+import { destroyCertificateAsset } from "@/src/lib/certificate-assets";
 import {
     CERTIFICATE_LIMITS,
     CertificateStatus,
@@ -179,6 +180,35 @@ export const rejectCertificateRequest = async (id: string, reason: string, certi
     } catch (error) {
         console.log("Error rejecting certificate request:", error);
         return { success: false, message: "Failed to reject the request. Please try again." };
+    }
+};
+
+// Removes one practical file. The DB row goes first so a Cloudinary failure can
+// only orphan storage, never leave a broken file in the admin sheet or website.
+export const deleteCertificateRequestFile = async (fileId: string) => {
+    try {
+        await requireAdmin();
+
+        if (typeof fileId !== "string" || !fileId) return { success: false, message: "Invalid file." };
+
+        const file = await prisma.certificateRequestFile.findUnique({
+            where: { id: fileId },
+            select: { id: true, publicId: true, resourceType: true },
+        });
+        if (!file) return { success: false, message: "File not found. Please refresh." };
+
+        await prisma.certificateRequestFile.delete({ where: { id: file.id } });
+
+        try {
+            await destroyCertificateAsset(file.publicId, file.resourceType);
+        } catch (error) {
+            console.log("Error deleting certificate file from Cloudinary:", file.publicId, error);
+        }
+
+        return { success: true, message: "File deleted." };
+    } catch (error) {
+        console.log("Error deleting certificate request file:", error);
+        return { success: false, message: "Failed to delete the file. Please try again." };
     }
 };
 

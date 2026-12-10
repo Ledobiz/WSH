@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-    Award, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Eye, Film, ImageIcon, Loader2, Pencil, Search, XCircle,
+    Award, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Eye, Film, ImageIcon, Loader2, Pencil, Search, Trash2, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,7 +16,7 @@ import { Input } from "@/src/components/ui/input";
 import { Label } from "@/src/components/ui/label";
 import { Textarea } from "@/src/components/ui/textarea";
 import {
-    approveCertificateRequest, getCertificateRequest, getCertificateRequests, rejectCertificateRequest,
+    approveCertificateRequest, deleteCertificateRequestFile, getCertificateRequest, getCertificateRequests, rejectCertificateRequest,
 } from "@/src/services/admin/certificate";
 import { CERTIFICATE_LIMITS, CertificateStatus, formatBytes, normalizeCertificateName, validateCertificateName } from "@/src/utils/certificate";
 
@@ -201,6 +201,8 @@ const CertificateReviewSheet = ({ id, onClose, onReviewed }: { id: string | null
     const [rejecting, setRejecting] = useState(false);
     const [confirmApprove, setConfirmApprove] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [fileToDelete, setFileToDelete] = useState<any>(null);
+    const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
 
     useEffect(() => {
         if (!id) return;
@@ -248,6 +250,26 @@ const CertificateReviewSheet = ({ id, onClose, onReviewed }: { id: string | null
             setBusy(false);
         }
     };
+
+    const deleteFile = async () => {
+        const file = fileToDelete;
+        setFileToDelete(null);
+        if (!file || deletingFileId) return;
+        setDeletingFileId(file.id);
+        try {
+            const result = await deleteCertificateRequestFile(file.id);
+            if (!result.success) return toast.error(result.message);
+            setRequest((prev: any) => (prev ? { ...prev, files: prev.files.filter((f: any) => f.id !== file.id) } : prev));
+            toast.success(result.message);
+            onReviewed();
+        } finally {
+            setDeletingFileId(null);
+        }
+    };
+
+    const fileToDeleteIsLast = Boolean(fileToDelete)
+        && fileToDelete.attempt === request?.attempt
+        && (attempts[fileToDelete.attempt]?.length ?? 0) <= 1;
 
     const reject = async () => {
         if (reason.trim().length < CERTIFICATE_LIMITS.reasonMin) return toast.error("Please give the student a clear reason.");
@@ -331,6 +353,9 @@ const CertificateReviewSheet = ({ id, onClose, onReviewed }: { id: string | null
                             {/* Practicals */}
                             <section>
                                 <p className="mb-2 text-sm font-medium text-foreground">Practicals</p>
+                                {attemptNumbers.length === 0 && (
+                                    <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No practical files on this request.</p>
+                                )}
                                 {attemptNumbers.map((attempt) => (
                                     <div key={attempt} className="mb-4">
                                         <p className="mb-2 text-xs text-muted-foreground">
@@ -352,7 +377,18 @@ const CertificateReviewSheet = ({ id, onClose, onReviewed }: { id: string | null
                                                             {f.resourceType === "video" ? <Film className="h-3 w-3" /> : <ImageIcon className="h-3 w-3" />}
                                                             {f.bytes ? formatBytes(f.bytes) : f.resourceType}
                                                         </span>
-                                                        <a href={f.url} target="_blank" rel="noopener noreferrer" className="hover:text-foreground" aria-label="Open in new tab"><ExternalLink className="h-3 w-3" /></a>
+                                                        <span className="flex items-center gap-2">
+                                                            <a href={f.url} target="_blank" rel="noopener noreferrer" className="hover:text-foreground" aria-label="Open in new tab"><ExternalLink className="h-3 w-3" /></a>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setFileToDelete(f)}
+                                                                disabled={Boolean(deletingFileId) || busy}
+                                                                className="cursor-pointer hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                aria-label="Delete file"
+                                                            >
+                                                                {deletingFileId === f.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                                                            </button>
+                                                        </span>
                                                     </div>
                                                 </div>
                                             ))}
@@ -421,6 +457,29 @@ const CertificateReviewSheet = ({ id, onClose, onReviewed }: { id: string | null
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={approve}>Approve certificate</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={Boolean(fileToDelete)} onOpenChange={(open) => { if (!open) setFileToDelete(null); }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete this file?</AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="space-y-2">
+                                <p>It will be permanently removed and can&apos;t be recovered.</p>
+                                {request?.status === "approved" && fileToDelete?.attempt === request?.attempt && (
+                                    <p>It will also be removed from the public practicals on the website.</p>
+                                )}
+                                {fileToDeleteIsLast && (
+                                    <p className="text-amber-700">This is the last file in the current submission. The request will have no practicals left to review.</p>
+                                )}
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={deleteFile} className="bg-red-600 text-white hover:bg-red-700">Delete file</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

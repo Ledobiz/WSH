@@ -66,6 +66,24 @@ export const verifyCertificateAsset = (
     return null;
 };
 
+/**
+ * Permanently removes a certificate asset from Cloudinary. Videos must be
+ * destroyed with resource_type "video" (Cloudinary defaults to "image" and
+ * would silently do nothing). Refuses anything outside the certificates folder.
+ */
+export const destroyCertificateAsset = async (publicId: string, resourceType: string) => {
+    if (typeof publicId !== "string" || !publicId.startsWith("wsh/certificates/")) {
+        throw new Error("Refusing to delete a non-certificate asset");
+    }
+    const result = await cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType === "video" ? "video" : "image",
+        invalidate: true,
+    });
+    if (result?.result !== "ok" && result?.result !== "not found") {
+        throw new Error(`Cloudinary destroy failed: ${result?.result ?? "unknown"}`);
+    }
+};
+
 // Only fetch from our own Cloudinary account (defence against SSRF via stored URLs).
 export const isOwnCloudinaryUrl = (url: string) => {
     const { cloud_name } = cloudinary.config();
