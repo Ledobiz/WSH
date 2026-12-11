@@ -364,12 +364,17 @@ model StudentLectureRecord {
   status                   LectureStatus          @default(pending)
   didYouUnderstand         Boolean                @default(false)
   suggestion               String?
+  // Where the student stopped in the video, for "6 min left" and resuming.
+  positionSeconds          Int?
+  // When the lesson was completed ("Done this week"); updatedAt changes on every edit.
+  completedAt              DateTime?
   createdAt                DateTime               @default(now())
   updatedAt                DateTime               @updatedAt
   deletedAt                DateTime?
 
   @@unique([studentModuleId, studentModuleComponentId])
   @@index(status)
+  @@index(completedAt)
   @@index(createdAt)
   @@index(deletedAt)
 }

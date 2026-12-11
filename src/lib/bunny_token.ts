@@ -58,3 +58,31 @@ export function resolvePreviewVideoUrl(value?: string | null): string | null {
         return null;
     }
 }
+
+/**
+ * A signed HLS playlist address for the mobile app's own player (the website uses the
+ * embed player above instead). Uses Bunny CDN "token authentication" in directory mode,
+ * following Bunny's reference implementation: the token covers everything under
+ * `/<videoId>/`, so the playlist and all its video segments load with one signature.
+ *
+ * Needs BUNNY_CDN_HOSTNAME (the library's CDN host, e.g. vz-xxxx.b-cdn.net) and
+ * BUNNY_CDN_TOKEN_KEY (the pull zone's token authentication key). Returns null when
+ * either is missing, so callers can fall back to the embed player.
+ */
+export function signBunnyHlsUrl(videoId: string, expirationTime = 6 * 60 * 60): { url: string; expiresAt: Date } | null {
+    const host = process.env.BUNNY_CDN_HOSTNAME?.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const securityKey = process.env.BUNNY_CDN_TOKEN_KEY;
+    if (!host || !securityKey || !videoId) return null;
+
+    const expires = Math.floor(Date.now() / 1000) + expirationTime;
+    const tokenPath = `/${videoId}/`;
+    // Parameters are part of the signature, sorted by name; here only token_path.
+    const hashableBase = securityKey + tokenPath + expires + `token_path=${tokenPath}`;
+    const token = crypto.createHash("sha256").update(hashableBase).digest("base64")
+        .replace(/\n/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+
+    return {
+        url: `https://${host}/bcdn_token=${token}&token_path=${encodeURIComponent(tokenPath)}&expires=${expires}${tokenPath}playlist.m3u8`,
+        expiresAt: new Date(expires * 1000),
+    };
+}

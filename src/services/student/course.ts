@@ -8,6 +8,7 @@ import prisma from "@/src/lib/prisma";
 import { render } from "@react-email/render";
 import { Prisma } from "@prisma/client";
 import { requireAdmin, requireSelf, requireUser, resolveActingUserId } from "@/src/lib/auth-guard";
+import { syncCourseCompletion } from "@/src/lib/course-progress";
 
 export const ongoingCourses = async (userId: string) => {
     try {
@@ -448,8 +449,14 @@ export const lectureIsComplete = async (studentModuleId: string, studentModuleCo
             create: {
                 studentModuleId,
                 studentModuleComponentId,
-                status: 'completed'
+                status: 'completed',
+                completedAt: new Date(),
             }
+        });
+
+        await prisma.studentLectureRecord.updateMany({
+            where: { studentModuleId, studentModuleComponentId, completedAt: null },
+            data: { completedAt: new Date() },
         });
 
         // Flag the course as completed in the same request, so it can't be lost
@@ -1157,26 +1164,6 @@ export const deleteLectureNote = async (noteId: string) => {
             message: 'Failed to delete lecture note',
         }
     }
-}
-
-// Sets Student.lecturesCompleted once every live lecture has a completed record.
-// Uses the same rules as the progress bar in myLecture (non-deleted modules and
-// components, one completed record per component), so "100%" and "Completed"
-// can no longer disagree. Never un-sets the flag. Returns true if it is set.
-async function syncCourseCompletion(studentId: string): Promise<boolean> {
-    const live = { deletedAt: null, studentModule: { studentId, deletedAt: null } };
-    const [total, done] = await Promise.all([
-        prisma.studentModuleComponent.count({ where: live }),
-        prisma.studentModuleComponent.count({
-            where: { ...live, studentLectureRecords: { some: { status: 'completed', deletedAt: null } } },
-        }),
-    ]);
-    if (total === 0 || done < total) return false;
-    await prisma.student.updateMany({
-        where: { id: studentId, lecturesCompleted: false },
-        data: { lecturesCompleted: true },
-    });
-    return true;
 }
 
 const lectureModuleComponent = async (studentModuleId: string) => {
