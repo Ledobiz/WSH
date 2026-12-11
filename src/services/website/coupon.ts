@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import prisma from "@/src/lib/prisma";
+import { requireUser } from "@/src/lib/auth-guard";
 
 interface CartItemInput {
     courseId: string;
@@ -86,9 +87,12 @@ export const validateCoupon = async (code: string, cartItems: CartItemInput[]) =
 // Records a use of each applied coupon after a successful payment.
 export const recordCouponUsage = async (couponIds: string[]) => {
     try {
-        if (!couponIds || couponIds.length === 0) return { success: true };
+        // Only signed-in buyers reach this (after a verified payment on the cart page).
+        await requireUser();
+        if (!Array.isArray(couponIds) || couponIds.length === 0) return { success: true };
+        const ids = [...new Set(couponIds.filter((id) => typeof id === 'string'))].slice(0, 10);
         await prisma.coupon.updateMany({
-            where: { id: { in: couponIds } },
+            where: { id: { in: ids } },
             data: { totalUsed: { increment: 1 } },
         });
         return { success: true };

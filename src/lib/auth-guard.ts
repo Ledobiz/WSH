@@ -21,3 +21,25 @@ export const requireAdmin = async () => {
     if (user.role !== "admin") throw new AuthError("You are not allowed to do that.");
     return user;
 };
+
+/**
+ * Server actions can be called directly from any browser with whatever arguments the
+ * caller chooses, so a `userId` argument is only a request. This returns the user id
+ * the action may act for: the signed-in user's own id, or (admins only) the requested one.
+ */
+export const resolveActingUserId = async (requestedUserId?: string | null) => {
+    const user = await requireUser();
+    if (requestedUserId && requestedUserId !== user.id && user.role !== "admin") {
+        throw new AuthError("You are not allowed to do that.");
+    }
+    return requestedUserId || user.id;
+};
+
+/** Like resolveActingUserId, but nobody (admins included) may act for another user. */
+export const requireSelf = async (requestedUserId?: string | null) => {
+    const user = await requireUser();
+    if (requestedUserId && requestedUserId !== user.id) {
+        throw new AuthError("You are not allowed to do that.");
+    }
+    return user.id;
+};

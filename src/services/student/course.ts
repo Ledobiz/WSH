@@ -7,9 +7,11 @@ import ConfirmationEmail from "@/src/components/emails/ConfirmationEmail";
 import prisma from "@/src/lib/prisma";
 import { render } from "@react-email/render";
 import { Prisma } from "@prisma/client";
+import { requireAdmin, requireSelf, requireUser, resolveActingUserId } from "@/src/lib/auth-guard";
 
 export const ongoingCourses = async (userId: string) => {
     try {
+        userId = await resolveActingUserId(userId);
         const courses = await prisma.student.findMany({
             where: {
                 userId,
@@ -104,6 +106,7 @@ export const recentlyAddedCourses = async () => {
 
 export const myLecture = async (userId?: string, courseId?: string, moduleId?: string, componentId?: string) => {
     try {
+        userId = await resolveActingUserId(userId);
         const student = await prisma.student.findFirst({
             where: {
                 userId,
@@ -414,6 +417,23 @@ export const myLecture = async (userId?: string, courseId?: string, moduleId?: s
 
 export const lectureIsComplete = async (studentModuleId: string, studentModuleComponentId: string) => {
     try {
+        const user = await requireUser();
+        const ownLecture = await prisma.studentModuleComponent.findFirst({
+            where: {
+                id: studentModuleComponentId,
+                studentModuleId,
+                deletedAt: null,
+                student: { userId: user.id, deletedAt: null },
+            },
+            select: { id: true },
+        });
+        if (!ownLecture) {
+            return {
+                success: false,
+                message: 'Failed to mark lecture as complete. Please try again.'
+            }
+        }
+
         // Insert or update the lecture record
         await prisma.studentLectureRecord.upsert({
             where: {
@@ -455,6 +475,7 @@ export const lectureIsComplete = async (studentModuleId: string, studentModuleCo
     }
 }
 
+// Server-only: called from Inngest, which has no session. Never import this into client code.
 export const populateCourseContentForStudent = async (userId: string, courseId: string) => {
     try {
         const student = await prisma.student.findFirst({
@@ -551,6 +572,7 @@ export const populateCourseContentForStudent = async (userId: string, courseId: 
     }
 }
 
+// Server-only: called from Inngest, which has no session. Never import this into client code.
 export const sendCourseConfirmationEmail = async (userId: string, courseId: string) => {
     try {
         const user = await prisma.user.findUnique({
@@ -607,6 +629,7 @@ export const sendCourseConfirmationEmail = async (userId: string, courseId: stri
 
 export const getUserProgressCounts = async (userId: string) => {
     try {
+        userId = await resolveActingUserId(userId);
         const coursesCount = await prisma.student.count({
             where: {
                 userId,
@@ -651,6 +674,7 @@ export const getUserProgressCounts = async (userId: string) => {
 
 export const courseLectureIsCompleted = async (userId: string, courseId: string) => {
     try {
+        userId = await resolveActingUserId(userId);
         const student = await prisma.student.findFirst({
             where: {
                 userId,
@@ -692,6 +716,14 @@ export const saveCourseReview = async (
     try {
         if (!userId || !courseId || !studentId) {
             throw new Error('Missing identifiers for saving review');
+        }
+        userId = await requireSelf(userId);
+        const ownEnrollment = await prisma.student.findFirst({
+            where: { id: studentId, userId, courseId, deletedAt: null },
+            select: { id: true },
+        });
+        if (!ownEnrollment) {
+            throw new Error('Enrollment does not belong to the signed-in student');
         }
 
         // One review per enrollment (the Reviews page applies the same rule).
@@ -738,6 +770,7 @@ export const saveCourseReview = async (
 
 export const giveStudentNewlyAvailableLectureContents = async (userId: string, courseId: string) => {
     try {
+        await requireAdmin();
         const student = await prisma.student.findFirst({
             where: {
                 userId,
@@ -879,6 +912,7 @@ export const giveStudentNewlyAvailableLectureContents = async (userId: string, c
 
 export const removeStudentFromCourse = async (userId: string, courseId: string) => {
     try {
+        await requireAdmin();
         const student = await prisma.student.findFirst({
             where: {
                 userId,
@@ -953,6 +987,15 @@ export const removeStudentFromCourse = async (userId: string, courseId: string) 
 
 export const saveLectureNote = async (userId: string, courseId: string, studentModuleComponentId: string, studentNote: string) => {
     try {
+        userId = await requireSelf(userId);
+        const ownLecture = await prisma.studentModuleComponent.findFirst({
+            where: { id: studentModuleComponentId, deletedAt: null, student: { userId, courseId, deletedAt: null } },
+            select: { id: true },
+        });
+        if (!ownLecture) {
+            throw new Error('Lecture does not belong to the signed-in student');
+        }
+
         const newNote = await prisma.note.create({
             data: {
                 userId,
@@ -979,6 +1022,7 @@ export const saveLectureNote = async (userId: string, courseId: string, studentM
 
 export const getAllUserNotes = async (userId: string) => {
     try {
+        userId = await requireSelf(userId);
         const notes = await prisma.note.findMany({
             where: {
                 userId
@@ -1020,6 +1064,7 @@ export const getAllUserNotes = async (userId: string) => {
 
 export const getLectureNotes = async (userId: string, courseId: string) => {
     try {
+        userId = await requireSelf(userId);
         const notes = await prisma.note.findMany({
             where: {
                 userId,
@@ -1047,9 +1092,11 @@ export const getLectureNotes = async (userId: string, courseId: string) => {
 
 export const editLectureNote = async (noteId: string, newNote: string) => {
     try {
+        const user = await requireUser();
         const note = await prisma.note.findFirst({
             where: {
-                id: noteId
+                id: noteId,
+                userId: user.id,
             }
         });
 
@@ -1080,9 +1127,11 @@ export const editLectureNote = async (noteId: string, newNote: string) => {
 
 export const deleteLectureNote = async (noteId: string) => {
     try {
+        const user = await requireUser();
         const note = await prisma.note.findFirst({
             where: {
-                id: noteId
+                id: noteId,
+                userId: user.id,
             }
         });
 

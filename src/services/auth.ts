@@ -342,11 +342,20 @@ export async function resetPassword(email: string) {
 }
 
 export async function changePassword(email: string, token: string, newPassword: string) {
+    // This is a public action, so check the types: a caller could send `token: null`,
+    // which would otherwise match every account that never requested a reset.
+    if (typeof email !== 'string' || typeof token !== 'string' || !token || typeof newPassword !== 'string' || newPassword.length < 8) {
+        return {
+            success: false,
+            message: 'Invalid token or email. Please try the password reset process again.',
+        }
+    }
+
     const user = await prisma.user.findUnique({
         where: { email }
     });
 
-    if (!user || user.token !== token) {
+    if (!user || !user.token || user.token !== token) {
         return {
             success: false,
             message: 'Invalid token or email. Please try the password reset process again.',

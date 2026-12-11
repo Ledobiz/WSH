@@ -5,11 +5,18 @@ import { getFirstErrorFromFieldSubmission } from "@/src/utils/client_functions";
 import { deleteFromCloudinary, fileToBuffer, hashPassword, uploadToCloudinary, verifyPassword } from "@/src/utils/server_functions";
 import { ProfileValidation, PasswordChangeValidation } from "@/src/validations/ProfileValidation";
 import * as z from "zod";
+import { requireSelf } from "@/src/lib/auth-guard";
 
 // Define or import UserGender type
 type UserGender = "male" | "female";
 
 export const updateProfile = async (userId: string, unsafeData: z.infer<typeof ProfileValidation>) => {
+    try {
+        userId = await requireSelf(userId);
+    } catch {
+        return { success: false, message: 'Please sign in again to do that.' };
+    }
+
     const { success, data, error } = ProfileValidation.safeParse(unsafeData);
 
     if (!success) {
@@ -70,6 +77,12 @@ export const updateProfile = async (userId: string, unsafeData: z.infer<typeof P
 }
 
 export const changePassword = async (userId: string, unsafeData: z.infer<typeof PasswordChangeValidation>) => {
+    try {
+        userId = await requireSelf(userId);
+    } catch {
+        return { success: false, message: 'Please sign in again to do that.' };
+    }
+
     const { success, data, error } = PasswordChangeValidation.safeParse(unsafeData);
 
     if (!success) {

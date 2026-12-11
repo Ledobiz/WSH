@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
-import { verifyFlutterwaveTransaction } from "@/src/services/website/cart";
+import { verifyFlutterwaveTransactionForUser } from "@/src/lib/payment-verification";
 
 // Flutterwave authenticates webhooks with a shared secret hash. You set the value in
 // the Flutterwave dashboard (Settings -> Webhooks -> "Secret hash") and it is sent back
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
 
         // Re-verify with Flutterwave's API and record. verifyFlutterwaveTransaction is
         // idempotent — safe if the client already verified this same payment.
-        const result = await verifyFlutterwaveTransaction(String(transactionId), user.id);
+        const result = await verifyFlutterwaveTransactionForUser(String(transactionId), user.id);
 
         return NextResponse.json({ success: result.success, message: result.message });
     } catch (error) {

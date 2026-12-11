@@ -1,4 +1,5 @@
-'use server';
+// Server-only data helpers (they return password hashes). Deliberately NOT a 'use server'
+// file, so none of these can be called from a browser. Only import from server code.
 import prisma from "../lib/prisma"
 import { NewUser } from "../types";
 

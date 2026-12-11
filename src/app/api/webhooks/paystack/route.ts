@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import prisma from "@/src/lib/prisma";
-import { verifyPaystackTransaction } from "@/src/services/website/cart";
+import { verifyPaystackTransactionForUser } from "@/src/lib/payment-verification";
 
 // Paystack posts a JSON event and signs the *raw* body with an HMAC SHA512 of the
 // secret key, delivered in the `x-paystack-signature` header. We must read the raw
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
         // Re-verify with Paystack's API (never trust the payload alone) and record.
         // verifyPaystackTransaction is idempotent — safe if the client already verified.
-        const result = await verifyPaystackTransaction(reference, user.id);
+        const result = await verifyPaystackTransactionForUser(reference, user.id);
 
         return NextResponse.json({ success: result.success, message: result.message });
     } catch (error) {
