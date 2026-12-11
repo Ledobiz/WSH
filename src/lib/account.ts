@@ -134,3 +134,35 @@ export const resolveGoogleAccount = async (idToken: string, audiences: string[])
         return { ok: false, error: "Something went wrong during Google sign-in. Please try again." };
     }
 };
+
+/**
+ * Deletes a student's account without removing what they gave the website: reviews,
+ * practicals, certificates, enrollments and payments all stay.
+ *
+ * The account can never be signed into again: the email gets ".deleted-<time>.invalid"
+ * added (".invalid" is a reserved domain, so no mail can reach anyone at that address),
+ * and the password, Google link and reset token are cleared. The original email is then
+ * free, so the person can sign up again with it later, as a new account.
+ * Every phone signed in to the account is signed out at once.
+ */
+export const deleteAccountForUser = async (userId: string) => {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, deletedAt: true } });
+    if (!user || user.deletedAt) return { deleted: false as const };
+
+    const now = new Date();
+    const suffix = `.deleted-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}.invalid`;
+    // The column holds 191 characters; very long addresses lose their end to fit the suffix.
+    const email = user.email.slice(0, 191 - suffix.length) + suffix;
+
+    await prisma.$transaction([
+        prisma.user.update({
+            where: { id: userId },
+            data: { email, password: null, uid: null, token: null, isActive: false, deletedAt: now },
+        }),
+        prisma.mobileDevice.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: now, refreshTokenHash: null, previousRefreshTokenHash: null },
+        }),
+    ]);
+    return { deleted: true as const };
+};
