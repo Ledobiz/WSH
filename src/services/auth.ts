@@ -1,20 +1,16 @@
 'use server'
 
 import * as z from "zod";
-import { createRemoteJWKSet, jwtVerify } from "jose";
 import { signInSchema, signUpSchema } from "@/src/validations/auth_validation";
 import prisma from "@/src/lib/prisma";
-import { getUserByEmail, getUserByUid, createNewStudent } from "./user";
-import { hashPassword, verifyPassword } from "@/src/utils/server_functions";
+import { getUserByEmail } from "./user";
+import { resolveGoogleAccount, toPublicUser, verifyEmailPassword } from "@/src/lib/account";
+import { hashPassword } from "@/src/utils/server_functions";
 import { getFirstErrorFromFieldSubmission } from "@/src/utils/client_functions";
 import { createUserSession, removeUserFromSession, SESSION_TTL } from "@/src/utils/jwt";
 import { Resend } from "resend";
 import { render } from "@react-email/render";
 import PasswordResetEmail from "../components/emails/PasswordResetEmail";
-
-// Google verifies ID tokens with rotating public keys; jose fetches & caches them.
-const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
-const googleJwks = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
 export async function signIn(unsafeData: z.infer<typeof signInSchema>) {
     const { success, data, error } = signInSchema.safeParse(unsafeData)
@@ -27,37 +23,16 @@ export async function signIn(unsafeData: z.infer<typeof signInSchema>) {
         }
     }
 
-    const user = await getUserByEmail(data.email);
+    const result = await verifyEmailPassword(data.email, data.password);
 
-    if (user == null) {
+    if (!result.ok) {
         return {
             success: false,
-            errors: 'Invalid login credentials',
+            errors: result.error,
         }
     }
 
-    if (!user.password) {
-        return {
-            success: false,
-            errors: 'Invalid login credentials',
-        }
-    }
-
-    const passwordIsCorrect = await verifyPassword(data.password, user.password!);
-
-    if (!passwordIsCorrect) {
-        return {
-            success: false,
-            errors: 'Invalid login credentials',
-        }
-    }
-
-    if (!user.name) {
-        return {
-            success: false,
-            errors: 'User account is missing required information',
-        }
-    }
+    const { user } = result;
 
     await createUserSession({
         id: user.id,
@@ -75,7 +50,7 @@ export async function signIn(unsafeData: z.infer<typeof signInSchema>) {
         success: true,
         errors: null,
         message: 'Login was successful',
-        user,
+        user: toPublicUser(user),
         expiresAt: SESSION_TTL
     }
 }
@@ -145,7 +120,7 @@ export async function signUp(unsafeData: z.infer<typeof signUpSchema>) {
             success: true,
             errors: null,
             message: 'Registration success',
-            user,
+            user: toPublicUser(user),
             expiresAt: SESSION_TTL
         }
     } catch (error) {
@@ -178,68 +153,14 @@ export async function signInWithGoogle(idToken: string) {
         return { success: false, errors: "Google sign-in is not configured" };
     }
 
-    // 1. Verify the token's signature, audience and issuer with Google's public keys.
-    let payload: Record<string, unknown>;
-    try {
-        const verified = await jwtVerify(idToken, googleJwks, {
-            issuer: GOOGLE_ISSUERS,
-            audience: clientId,
-        });
-        payload = verified.payload as Record<string, unknown>;
-    } catch (error) {
-        console.log("signInWithGoogle: token verification failed", error);
-        return { success: false, errors: "Could not verify your Google sign-in. Please try again." };
+    const result = await resolveGoogleAccount(idToken, [clientId]);
+    if (!result.ok) {
+        return { success: false, errors: result.error };
     }
 
-    const sub = typeof payload.sub === "string" ? payload.sub : null;
-    const email = typeof payload.email === "string" ? payload.email.toLowerCase() : null;
-    const emailVerified = payload.email_verified === true || payload.email_verified === "true";
-    const picture = typeof payload.picture === "string" ? payload.picture : null;
-    const googleName = typeof payload.name === "string" ? payload.name : null;
-
-    if (!sub || !email) {
-        return { success: false, errors: "Your Google account did not return an email." };
-    }
-
-    // Only trust the email for account linking if Google says it's verified.
-    if (!emailVerified) {
-        return { success: false, errors: "Your Google email is not verified, so we can't link it to an account." };
-    }
+    const { user, name } = result;
 
     try {
-        // 2. Resolve the account: by Google id, then by email (links existing accounts).
-        let user = await getUserByUid(sub);
-
-        if (!user) {
-            const existingByEmail = await getUserByEmail(email);
-
-            if (existingByEmail) {
-                // Existing account (including email/password students) — attach Google id.
-                user = await prisma.user.update({
-                    where: { id: existingByEmail.id },
-                    data: {
-                        uid: sub,
-                        image: existingByEmail.image ?? picture,
-                        name: existingByEmail.name ?? googleName,
-                    },
-                });
-            } else {
-                // No account yet — create a fresh student.
-                user = await createNewStudent({
-                    name: googleName ?? email.split("@")[0],
-                    email,
-                    image: picture,
-                    uid: sub,
-                });
-            }
-        }
-
-        if (!user) {
-            return { success: false, errors: "We couldn't sign you in. Please try again." };
-        }
-
-        const name = user.name ?? googleName ?? email.split("@")[0];
-
         await createUserSession({
             id: user.id,
             name,
@@ -257,22 +178,7 @@ export async function signInWithGoogle(idToken: string) {
             success: true,
             errors: null,
             message: "Login was successful",
-            user: {
-                id: user.id,
-                name,
-                email: user.email,
-                image: user.image ?? null,
-                phone: user.phone ?? null,
-                uid: user.uid ?? null,
-                role: user.role,
-                country: user.country ?? null,
-                state: user.state ?? null,
-                city: user.city ?? null,
-                gender: user.gender,
-                isActive: user.isActive,
-                createdAt: user.createdAt,
-                updatedAt: user.updatedAt,
-            },
+            user: toPublicUser(user, name),
             expiresAt: SESSION_TTL,
         };
     } catch (error) {

@@ -35,6 +35,7 @@ model User {
   notes                       Note[]
   certificateRequests         CertificateRequest[] @relation("CertificateRequestUser")
   reviewedCertificateRequests CertificateRequest[] @relation("CertificateRequestReviewer")
+  mobileDevices               MobileDevice[]
 
   @@index(email)
   @@index(uid)
@@ -505,4 +506,40 @@ model CertificateRequestFile {
   createdAt    DateTime           @default(now())
 
   @@index(requestId)
+}
+
+enum MobilePlatform {
+  ios
+  android
+}
+
+// A phone signed in to the student app. One row per (user, phone). The app creates
+// `deviceId` once and keeps it in secure storage. Refresh tokens are stored only as
+// SHA-256 hashes and rotate on every use; the previous hash is kept briefly so a
+// reused (stolen) refresh token can be detected and the device signed out.
+model MobileDevice {
+  id                       String         @id @default(uuid()) @db.VarChar(191)
+  userId                   String         @db.VarChar(191)
+  user                     User           @relation(fields: [userId], references: [id])
+  deviceId                 String         @db.VarChar(191)
+  name                     String         @db.VarChar(191)
+  platform                 MobilePlatform
+  appVersion               String?        @db.VarChar(32)
+  refreshTokenHash         String?        @unique @db.VarChar(64)
+  previousRefreshTokenHash String?        @db.VarChar(64)
+  refreshTokenRotatedAt    DateTime?
+  refreshTokenExpiresAt    DateTime?
+  // Set when the phone first saves a lesson; counts toward the downloads device limit.
+  downloadsEnabledAt       DateTime?
+  // Offline lessons stay playable for 30 days from the last check-in.
+  lastCheckInAt            DateTime?
+  notificationsReadAt      DateTime?
+  lastSeenAt               DateTime       @default(now())
+  revokedAt                DateTime?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+
+  @@unique([userId, deviceId])
+  @@index(previousRefreshTokenHash)
+  @@index(revokedAt)
 }
