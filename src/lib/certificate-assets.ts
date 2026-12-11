@@ -2,12 +2,12 @@ import { randomUUID } from "crypto";
 import cloudinary from "@/src/lib/cloudinary";
 import { CERTIFICATE_LIMITS, UploadedAsset } from "@/src/utils/certificate";
 
-// Server-only helpers for direct browser -> Cloudinary uploads of certificate
-// practicals and signatures. Files never pass through our server (Vercel caps
+// Server-only helpers for direct browser/app -> Cloudinary uploads of certificate
+// practicals and signatures, and of review photos from the mobile app. Files never pass through our server (Vercel caps
 // request bodies at ~4.5 MB); instead the server signs each upload with a
 // public_id it chooses, and later verifies Cloudinary's response signature.
 
-export type CertificateAssetKind = "practicals" | "signatures";
+export type CertificateAssetKind = "practicals" | "signatures" | "reviews";
 
 export interface SignedUpload {
     cloudName: string;
@@ -17,7 +17,8 @@ export interface SignedUpload {
     signature: string;
 }
 
-const prefixFor = (userId: string, kind: CertificateAssetKind) => `wsh/certificates/${userId}/${kind}/`;
+const prefixFor = (userId: string, kind: CertificateAssetKind) =>
+    kind === "reviews" ? `wsh/reviews/${userId}/` : `wsh/certificates/${userId}/${kind}/`;
 
 // Present in the Cloudinary SDK at runtime (lib/utils) but missing from its typings.
 const verifyResponseSignature = (publicId: string, version: number, signature: string): boolean =>
@@ -54,7 +55,7 @@ export const verifyCertificateAsset = (
     const genuine = verifyResponseSignature(asset.publicId, Number(asset.version), asset.signature);
     if (!genuine) return "One of the files could not be verified. Please upload it again.";
 
-    const allowedTypes = kind === "signatures" ? ["image"] : ["image", "video"];
+    const allowedTypes = kind === "practicals" ? ["image", "video"] : ["image"];
     if (!allowedTypes.includes(asset.resourceType)) return "Unsupported file type.";
 
     const expectedUrlPrefix = `https://res.cloudinary.com/${cloud_name}/${asset.resourceType}/upload/v${asset.version}/${asset.publicId}`;

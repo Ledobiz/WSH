@@ -11,7 +11,7 @@ const authRoutes = ['/sign-up', '/sign-in'];
 export async function proxy(request: NextRequest) {
     const pathname = request.nextUrl.pathname;
 
-    if (pathname.startsWith('/api/mobile/')) return mobileDevCors(request);
+    if (pathname.startsWith('/api/mobile/') || pathname.startsWith('/api/certificates/')) return mobileDevCors(request);
 
     // Early return if route doesn't need authentication
     const isPrivateRoute = privateRoutes.some(route => pathname.startsWith(route));
@@ -111,5 +111,6 @@ export const config = {
         "/sign-in",
         "/sign-up",
         "/api/mobile/:path*",
+        "/api/certificates/:path*",
     ],
 }

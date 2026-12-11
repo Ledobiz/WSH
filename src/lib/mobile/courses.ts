@@ -211,3 +211,23 @@ export async function findOwnLesson(userId: string, lessonId: string) {
     if (!lesson) throw new MobileError(404, "lesson_not_found", "This lesson isn't available.");
     return lesson;
 }
+
+/** Lesson id → its code ("3.2") and title, across the student's live enrollments. */
+export async function lessonCodes(userId: string, courseId?: string) {
+    const modules = await prisma.studentModule.findMany({
+        where: { deletedAt: null, student: { userId, deletedAt: null, ...(courseId ? { courseId } : {}) } },
+        orderBy: order,
+        select: {
+            studentId: true,
+            studentModuleComponents: { where: { deletedAt: null }, orderBy: order, select: { id: true, name: true } },
+        },
+    });
+    const codes = new Map<string, { code: string; title: string }>();
+    const moduleNumber = new Map<string, number>();
+    for (const mod of modules) {
+        const n = (moduleNumber.get(mod.studentId) ?? 0) + 1;
+        moduleNumber.set(mod.studentId, n);
+        mod.studentModuleComponents.forEach((c, i) => codes.set(c.id, { code: `${n}.${i + 1}`, title: c.name }));
+    }
+    return codes;
+}

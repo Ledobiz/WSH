@@ -1,10 +1,11 @@
 'use server'
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 
 import prisma from "@/src/lib/prisma";
 import { requireUser } from "@/src/lib/auth-guard";
 import { fileToBuffer, uploadToCloudinary } from "@/src/utils/server_functions";
+import { checkNewReview, createReviewForUser, updateReviewForUser } from "@/src/lib/reviews";
 
 const uploadReviewImages = async (files: File[]): Promise<string[]> => {
     const uploaded: string[] = [];
@@ -99,76 +100,12 @@ export const createReview = async (
             return { success: false, message: 'You are not allowed to do that.', review: null };
         }
 
-        const rating = Math.round(Number(data.rating));
-        const comment = typeof data.comment === 'string' ? data.comment.trim() : '';
-        if (!(rating >= 1 && rating <= 5)) {
-            return { success: false, message: 'Please select a rating between 1 and 5.', review: null };
-        }
-        if (!comment) {
-            return { success: false, message: 'Please write a review.', review: null };
-        }
-        if (comment.length > 2000) {
-            return { success: false, message: 'Your review is too long (2000 characters max).', review: null };
-        }
-
-        const student = await prisma.student.findFirst({
-            where: {
-                userId,
-                courseId,
-                deletedAt: null,
-            }
-        });
-
-        if (!student) {
-            return {
-                success: false,
-                message: 'You are not enrolled in this course.',
-                review: null,
-            };
-        }
-
-        // Prevent duplicate reviews for the same course
-        const existing = await prisma.studentReview.findFirst({
-            where: { userId, courseId }
-        });
-
-        if (existing) {
-            return {
-                success: false,
-                message: 'You have already reviewed this course. You can edit your existing review.',
-                review: null,
-            };
-        }
+        // Check the rules before uploading anything, then again inside createReviewForUser.
+        const check = await checkNewReview(userId, courseId, data);
+        if (check.failure) return check.failure;
 
         const imageUrls = data.images.length ? await uploadReviewImages(data.images) : [];
-
-        const review = await prisma.studentReview.create({
-            data: {
-                userId,
-                studentId: student.id,
-                courseId,
-                rating,
-                comment,
-                images: imageUrls,
-                isAnonymous: data.anonymous,
-            },
-            include: {
-                course: {
-                    select: { id: true, title: true, thumbnail: true }
-                }
-            }
-        });
-
-        await prisma.student.update({
-            where: { id: student.id },
-            data: { submittedReview: true },
-        });
-
-        return {
-            success: true,
-            message: 'Review submitted! Thank you for your feedback.',
-            review,
-        };
+        return await createReviewForUser(userId, courseId, { ...data, imageUrls });
     } catch (error) {
         console.log('Error creating review:', error);
         return {
@@ -191,28 +128,7 @@ export const updateReview = async (
         }
 
         const uploaded = data.newImages.length ? await uploadReviewImages(data.newImages) : [];
-        const images = [...data.existingImages, ...uploaded];
-
-        const review = await prisma.studentReview.update({
-            where: { id: reviewId },
-            data: {
-                rating: data.rating,
-                comment: data.comment,
-                images,
-                isAnonymous: data.anonymous,
-            },
-            include: {
-                course: {
-                    select: { id: true, title: true, thumbnail: true }
-                }
-            }
-        });
-
-        return {
-            success: true,
-            message: 'Review updated!',
-            review,
-        };
+        return await updateReviewForUser(user.id, reviewId, { ...data, images: [...data.existingImages, ...uploaded] });
     } catch (error) {
         console.log('Error updating review:', error);
         return {

@@ -424,8 +424,14 @@ model Note {
   courseId                 String                 @db.VarChar(191)
   course                   Course                 @relation(fields: [courseId], references: [id])
   note                     String
+  // The moment in the video the note was written at ("08:14").
+  positionSeconds          Int?
+  // Set by the mobile app, which can write notes offline: a retried upload of the same note is recognised.
+  clientId                 String?                @unique @db.VarChar(191)
   createdAt                DateTime               @default(now())
   updatedAt                DateTime               @updatedAt
+
+  @@index([userId, courseId])
 }
 
 model BlogPost {

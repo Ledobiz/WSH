@@ -84,3 +84,16 @@ export async function requireMobileUser(req: NextRequest) {
     const { user, ...deviceRow } = device;
     return { user, device: deviceRow };
 }
+
+/**
+ * For routes shared with the website: the app's signed-in student if the request carries a
+ * valid app token, otherwise null (the caller then falls back to the website cookie).
+ */
+export async function optionalMobileUser(req: NextRequest) {
+    if (!req.headers.get("authorization")?.startsWith("Bearer ")) return null;
+    try {
+        return (await requireMobileUser(req)).user;
+    } catch {
+        return null;
+    }
+}

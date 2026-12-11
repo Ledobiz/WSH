@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
 import { getUserFromSession } from "@/src/utils/jwt";
+import { optionalMobileUser } from "@/src/lib/mobile/http";
 import { buildCertificatePdf } from "@/src/lib/certificate-pdf";
 import { isOwnCloudinaryUrl } from "@/src/lib/certificate-assets";
 import { normalizeCertificateName, validateCertificateName } from "@/src/utils/certificate";
@@ -20,7 +21,8 @@ const fileSafe = (value: string) =>
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
-        const user = await getUserFromSession();
+        // The website's cookie, or the mobile app's sign-in token.
+        const user = (await getUserFromSession()) ?? (await optionalMobileUser(request));
         if (!user) return NextResponse.json({ message: "Please sign in." }, { status: 401 });
 
         const { id } = await params;
