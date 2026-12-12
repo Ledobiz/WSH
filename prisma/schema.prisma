@@ -348,6 +348,7 @@ model StudentModuleComponent {
   deletedAt             DateTime?
   studentLectureRecords StudentLectureRecord[]
   notes                 Note[]
+  mobileDownloads       MobileDownload[]
 
   @@index(isActive)
   @@index(sorting)
@@ -529,28 +530,53 @@ enum MobilePlatform {
 // SHA-256 hashes and rotate on every use; the previous hash is kept briefly so a
 // reused (stolen) refresh token can be detected and the device signed out.
 model MobileDevice {
-  id                       String         @id @default(uuid()) @db.VarChar(191)
-  userId                   String         @db.VarChar(191)
-  user                     User           @relation(fields: [userId], references: [id])
-  deviceId                 String         @db.VarChar(191)
-  name                     String         @db.VarChar(191)
+  id                       String           @id @default(uuid()) @db.VarChar(191)
+  userId                   String           @db.VarChar(191)
+  user                     User             @relation(fields: [userId], references: [id])
+  deviceId                 String           @db.VarChar(191)
+  name                     String           @db.VarChar(191)
   platform                 MobilePlatform
-  appVersion               String?        @db.VarChar(32)
-  refreshTokenHash         String?        @unique @db.VarChar(64)
-  previousRefreshTokenHash String?        @db.VarChar(64)
+  appVersion               String?          @db.VarChar(32)
+  refreshTokenHash         String?          @unique @db.VarChar(64)
+  previousRefreshTokenHash String?          @db.VarChar(64)
   refreshTokenRotatedAt    DateTime?
   refreshTokenExpiresAt    DateTime?
   // Set when the phone first saves a lesson; counts toward the downloads device limit.
   downloadsEnabledAt       DateTime?
-  // Offline lessons stay playable for 30 days from the last check-in.
+  // Offline lessons stay playable for 60 days from the last check-in.
   lastCheckInAt            DateTime?
   notificationsReadAt      DateTime?
-  lastSeenAt               DateTime       @default(now())
+  lastSeenAt               DateTime         @default(now())
   revokedAt                DateTime?
-  createdAt                DateTime       @default(now())
-  updatedAt                DateTime       @updatedAt
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  downloads                MobileDownload[]
 
   @@unique([userId, deviceId])
   @@index(previousRefreshTokenHash)
   @@index(revokedAt)
+}
+
+enum MobileDownloadQuality {
+  standard
+  hd
+}
+
+/// A lesson saved on a phone for offline watching. Rows are kept (deletedAt) when the phone
+/// removes the file, so usage can still be counted.
+model MobileDownload {
+  id                       String                 @id @default(uuid()) @db.VarChar(191)
+  mobileDeviceId           String                 @db.VarChar(191)
+  mobileDevice             MobileDevice           @relation(fields: [mobileDeviceId], references: [id])
+  studentModuleComponentId String                 @db.VarChar(191)
+  studentModuleComponent   StudentModuleComponent @relation(fields: [studentModuleComponentId], references: [id])
+  quality                  MobileDownloadQuality
+  bytes                    Int?
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  deletedAt                DateTime?
+
+  @@unique([mobileDeviceId, studentModuleComponentId])
+  @@index(studentModuleComponentId)
+  @@index(deletedAt)
 }

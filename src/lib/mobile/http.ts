@@ -8,7 +8,8 @@ import { verifyAccessToken } from "./tokens";
 // so the app can show `message` and branch on `code`.
 
 export class MobileError extends Error {
-    constructor(public status: number, public code: string, message: string) {
+    /** `details` is extra data the app needs to act on the error (e.g. the phones holding downloads). */
+    constructor(public status: number, public code: string, message: string, public details?: unknown) {
         super(message);
         this.name = "MobileError";
     }
@@ -16,8 +17,8 @@ export class MobileError extends Error {
 
 export const ok = <T>(data: T, status = 200) => NextResponse.json({ ok: true, data }, { status });
 
-export const fail = (status: number, code: string, message: string) =>
-    NextResponse.json({ ok: false, error: { code, message } }, { status });
+export const fail = (status: number, code: string, message: string, details?: unknown) =>
+    NextResponse.json({ ok: false, error: { code, message, ...(details === undefined ? {} : { details }) } }, { status });
 
 /** Wraps a handler: MobileError becomes its response, anything else a logged 500. */
 export function handle<C>(fn: (req: NextRequest, ctx: C) => Promise<NextResponse>) {
@@ -25,7 +26,7 @@ export function handle<C>(fn: (req: NextRequest, ctx: C) => Promise<NextResponse
         try {
             return await fn(req, ctx);
         } catch (error) {
-            if (error instanceof MobileError) return fail(error.status, error.code, error.message);
+            if (error instanceof MobileError) return fail(error.status, error.code, error.message, error.details);
             console.error(`[mobile] ${req.method} ${req.nextUrl.pathname} failed:`, error);
             return fail(500, "server_error", "Something went wrong. Please try again.");
         }

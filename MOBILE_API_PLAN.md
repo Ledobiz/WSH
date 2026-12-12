@@ -132,7 +132,7 @@ How protection works, end to end:
   limit. The address expires after 10 minutes.
 - The app encrypts each file as it downloads, with a key kept in the phone's hardware
   keystore (Android Keystore / iOS Keychain). The file is useless if copied off the phone.
-- Lessons keep playing offline only while the last check-in is less than **30 days** old.
+- Lessons keep playing offline only while the last check-in is less than **60 days** old (decided 12 Dec 2026; was 30).
   The Renew screen (10) and the "Go online in the next 2 days" notification come from this.
 - Screenshots and recordings are blocked in the app itself (already built).
 
@@ -151,7 +151,7 @@ count usage.
 
 - **Device limit:** 2 phones with downloads, as the Profile design shows. Signing in on more
   phones is still allowed; only saving lessons is limited.
-- **Phone clock:** students could wind the phone's clock back to dodge the 30-day check-in.
+- **Phone clock:** students could wind the phone's clock back to dodge the 60-day check-in.
   The app keeps the latest time it has ever seen and refuses to go backwards. This is
   app-side only.
 
@@ -216,17 +216,12 @@ keeps working before and after each migration.
 
 ## Questions that need your answer
 
-1. **Locked lessons.** The app designs show locked lessons ("Finish 3.3 to unlock"). The
-   website stores an `isPrerequisite` flag on lessons but **never enforces it**: every lesson
-   is open. Options:
-   - enforce it in the app only;
-   - enforce it on both the app and the website;
-   - drop locks from the app.
-2. **Certificate lock.** The app design shows "Finish 8 more lessons to request". The website
-   deliberately **doesn't** require finishing lessons, because some students took the class
-   on Telegram. Should the app follow the website's rule and drop that lock card?
-3. **Device limit and check-in:** 2 phones with downloads and a check-in every 30 days, as
-   designed. Are those the numbers you want?
+1. **Locked lessons.** ✅ Decided (12 Dec 2026): follow the website. Every lesson is open; the
+   `isPrerequisite` flag isn't enforced in the app either.
+2. **Certificate lock.** ✅ Decided (12 Dec 2026): follow the website. Students can request a
+   certificate without finishing every lesson; the app's lock card is gone.
+3. **Device limit and check-in:** ✅ Decided: 2 phones with downloads and a check-in every
+   **60 days** (the design said 30).
 4. **Bunny:** may I switch on MP4 fallback and CDN token authentication? Existing videos would
    need re-encoding for downloads, and both settings should first be tested on one video.
 5. **Account deletion.** Choose:

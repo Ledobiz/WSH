@@ -2,12 +2,10 @@ import prisma from "@/src/lib/prisma";
 import { toPublicUser } from "@/src/lib/account";
 import { handle, ok, requireMobileUser } from "@/src/lib/mobile/http";
 import { watermarkFor } from "@/src/lib/mobile/sessions";
+import { DOWNLOAD_DEVICE_LIMIT, OFFLINE_DAYS } from "@/src/lib/mobile/downloads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** Phones that may hold saved lessons at once (Profile: "Devices with downloads 1 of 2"). */
-const DOWNLOAD_DEVICE_LIMIT = 2;
 
 /** GET /api/mobile/v1/me — the signed-in student and the counts the Profile screen shows. */
 export const GET = handle(async (req) => {
@@ -27,6 +25,7 @@ export const GET = handle(async (req) => {
             certificatesReady,
             devicesWithDownloads,
             downloadDeviceLimit: DOWNLOAD_DEVICE_LIMIT,
+            offlineDays: OFFLINE_DAYS,
         },
     });
 });

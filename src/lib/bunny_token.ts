@@ -70,6 +70,14 @@ export function resolvePreviewVideoUrl(value?: string | null): string | null {
  * either is missing, so callers can fall back to the embed player.
  */
 export function signBunnyHlsUrl(videoId: string, expirationTime = 6 * 60 * 60): { url: string; expiresAt: Date } | null {
+    return signBunnyVideoFile(videoId, "playlist.m3u8", expirationTime);
+}
+
+/**
+ * A signed address for one file in a video's CDN folder, e.g. `play_480p.mp4` for offline
+ * downloads. Same token scheme as `signBunnyHlsUrl`. Null when the CDN settings are missing.
+ */
+export function signBunnyVideoFile(videoId: string, file: string, expirationTime: number): { url: string; expiresAt: Date } | null {
     const host = process.env.BUNNY_CDN_HOSTNAME?.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
     const securityKey = process.env.BUNNY_CDN_TOKEN_KEY;
     if (!host || !securityKey || !videoId) return null;
@@ -82,7 +90,7 @@ export function signBunnyHlsUrl(videoId: string, expirationTime = 6 * 60 * 60): 
         .replace(/\n/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
     return {
-        url: `https://${host}/bcdn_token=${token}&token_path=${encodeURIComponent(tokenPath)}&expires=${expires}${tokenPath}playlist.m3u8`,
+        url: `https://${host}/bcdn_token=${token}&token_path=${encodeURIComponent(tokenPath)}&expires=${expires}${tokenPath}${file}`,
         expiresAt: new Date(expires * 1000),
     };
 }
