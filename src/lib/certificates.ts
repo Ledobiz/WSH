@@ -4,6 +4,7 @@ import prisma from "@/src/lib/prisma";
 import { verifyCertificateAsset } from "@/src/lib/certificate-assets";
 import {
     CERTIFICATE_LIMITS,
+    certificateIdPrefix,
     normalizeCertificateName,
     UploadedAsset,
     validateCertificateName,
@@ -27,6 +28,24 @@ const eligibleEnrollmentWhere = (userId: string) => ({
 });
 
 /** The student's certificate-eligible enrollments and the state of each request. */
+/**
+ * Public certificate check: the approved certificate with this printed ID, or null. Only the
+ * printed details come back (name on the certificate, course, date), nothing about the account.
+ */
+export const findCertificateByCode = async (code: string) => {
+    const prefix = certificateIdPrefix(code);
+    if (!prefix) return null;
+    const matches = await prisma.certificateRequest.findMany({
+        where: { id: { startsWith: prefix }, status: "approved" },
+        select: { id: true, certificateName: true, approvedAt: true, course: { select: { title: true } } },
+        take: 2,
+    });
+    // Two matches would make the ID ambiguous; with 48 bits that shouldn't happen.
+    if (matches.length !== 1) return null;
+    const [c] = matches;
+    return { name: c.certificateName, courseTitle: c.course.title, issuedAt: c.approvedAt };
+};
+
 export const getCertificatesForUser = async (userId: string) => {
     const enrollments = await prisma.student.findMany({
         where: eligibleEnrollmentWhere(userId),

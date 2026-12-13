@@ -4,7 +4,7 @@ import { getUserFromSession } from "@/src/utils/jwt";
 import { optionalMobileUser } from "@/src/lib/mobile/http";
 import { buildCertificatePdf } from "@/src/lib/certificate-pdf";
 import { isOwnCloudinaryUrl } from "@/src/lib/certificate-assets";
-import { normalizeCertificateName, validateCertificateName } from "@/src/utils/certificate";
+import { certificateCode, normalizeCertificateName, validateCertificateName } from "@/src/utils/certificate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +66,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             courseTitle: certificate.course.title,
             date: certificate.approvedAt ?? new Date(), // previews of unapproved requests use today
             signature,
+            code: certificate.status === "approved" ? certificateCode(id) : undefined,
         });
 
         const inline = isAdmin && request.nextUrl.searchParams.get("inline") === "1";

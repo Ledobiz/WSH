@@ -12,6 +12,7 @@ export const categoryUrl = '/category'
 export const blogUrl = '/blog'
 export const reviewsUrl = '/reviews'
 export const contactUsUrl = '/contact-us'
+export const verifyCertificateUrl = '/verify-certificate'
 
 // Student Routes
 export const studentDashboardUrl = '/learners/dashboard'

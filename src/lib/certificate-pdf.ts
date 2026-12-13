@@ -21,12 +21,16 @@ const ASSET_DIR = path.join(process.cwd(), "src", "assets", "certificate");
 const PURPLE = rgb(0x6a / 255, 0x1b / 255, 0x9a / 255);
 const INK = rgb(0.07, 0.07, 0.07);
 const WHITE = rgb(1, 1, 1);
+/** Centre of the free space between the Head Instructor and Student blocks. */
+const VERIFY_CENTER_X = 405;
 
 export interface CertificatePdfData {
     name: string;
     courseTitle: string;
     date: Date;
     signature?: Uint8Array | null; // PNG (transparent background preferred)
+    /** Certificate ID (certificateCode) printed at the bottom so anyone can check it online. */
+    code?: string;
 }
 
 let assetCache: Promise<{ template: Buffer; script: Buffer; slab: Buffer; sans: Buffer }> | null = null;
@@ -120,6 +124,13 @@ export async function buildCertificatePdf(data: CertificatePdfData): Promise<Uin
     const upper = name.toUpperCase();
     const upperSize = fitSize(slab, upper, SN.size, SN.minSize, SN.maxWidth);
     drawCentered(upper, slab, upperSize, SN.centerX, SN.baselineY, PURPLE);
+
+    // 6. Certificate ID and where to check it, small, between the two signature blocks
+    if (data.code) {
+        const GREY = rgb(0.36, 0.33, 0.4);
+        drawCentered(`Certificate ID: ${data.code}`, slab, 9.5, VERIFY_CENTER_X, 67, PURPLE);
+        drawCentered("Check it at womenskillshub.com/verify-certificate", sans, 8, VERIFY_CENTER_X, 55, GREY);
+    }
 
     pdf.setTitle(`Certificate of Participation — ${name}`);
     pdf.setAuthor("Women Skills Hub");

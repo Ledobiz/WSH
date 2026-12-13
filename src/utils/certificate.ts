@@ -2,6 +2,8 @@
 // PDF builder (src/lib/certificate-pdf.ts) and the in-browser preview so they can
 // never drift apart.
 
+import { verifyCertificateUrl } from "@/src/utils/url";
+
 export const CERTIFICATE_LIMITS = {
     maxFiles: 20,
     maxImageBytes: 10 * 1024 * 1024, // 10 MB
@@ -55,6 +57,24 @@ export const certificateSentence = (courseTitle: string) =>
 // Template page size (A4 landscape) and text positions, in PDF points with the
 // origin at the bottom-left — measured from src/assets/certificate/template.pdf.
 export const CERTIFICATE_PAGE = { width: 841.89, height: 595.28 };
+
+/**
+ * The ID printed on a certificate, e.g. "WSH-1A2B-3C4D-5E6F": the first 12 hex digits of the
+ * request id. Anyone can check it at /verify-certificate. 48 bits, so it can't be guessed.
+ */
+export const certificateCode = (requestId: string) => {
+    const hex = requestId.replace(/-/g, "").slice(0, 12).toUpperCase();
+    return `WSH-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+};
+
+/** The request-id prefix for a typed code, or null if it isn't one. Spaces, dashes and case don't matter. */
+export const certificateIdPrefix = (code: string) => {
+    const hex = code.trim().toLowerCase().replace(/^wsh/, "").replace(/[\s-]/g, "");
+    if (!/^[0-9a-f]{12}$/.test(hex)) return null;
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}`;
+};
+
+export const certificateVerifyPath = (requestId: string) => `${verifyCertificateUrl}?code=${certificateCode(requestId)}`;
 
 export const CERTIFICATE_LAYOUT = {
     pageCenterX: 420.9,
