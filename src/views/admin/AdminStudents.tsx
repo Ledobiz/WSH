@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { toast } from "sonner";
 
 import AdminHeader from "@/src/components/admin/AdminHeader";
+import CreateTestAccountDialog, { TEST_ACCOUNT_EMAIL } from "@/src/components/admin/CreateTestAccountDialog";
 import { getAllStudents, getStudentStats, assignCourseToStudent } from "@/src/services/admin/student";
 import { fetchActiveCourses } from "@/src/services/admin/course";
 import { adminStudentsUrl } from "@/src/utils/url";
@@ -251,7 +252,12 @@ const AdminStudents = () => {
             <AdminHeader title="Students" />
 
             <div className="p-4 md:p-8 pb-28">
-                <h1 className="text-xl font-display font-bold text-foreground mb-4 md:hidden">Students</h1>
+                <div className="flex items-center justify-between gap-3 mb-4">
+                    <h1 className="text-xl font-display font-bold text-foreground md:hidden">Students</h1>
+                    <div className="ml-auto">
+                        <CreateTestAccountDialog courses={courses} onCreated={loadStudents} />
+                    </div>
+                </div>
 
                 {/* Toolbar */}
                 <div className="flex flex-col lg:flex-row gap-3 mb-2">
@@ -328,7 +334,7 @@ const AdminStudents = () => {
                                                 <Checkbox checked={Boolean(selected[student.id])} onCheckedChange={() => toggleStudent(student)} />
                                             </td>
                                             <td className="p-4">
-                                                <p className="font-medium text-foreground">{student.name || "—"}</p>
+                                                <p className="font-medium text-foreground">{student.name || "—"}{TEST_ACCOUNT_EMAIL.test(student.email) && <TestBadge />}</p>
                                                 <p className="text-xs text-muted-foreground">{student.email}</p>
                                             </td>
                                             <td className="p-4 text-foreground">{student.students?.length ?? 0}</td>
@@ -360,7 +366,7 @@ const AdminStudents = () => {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-start justify-between">
                                             <div className="min-w-0">
-                                                <p className="font-medium text-foreground truncate">{student.name || "—"}</p>
+                                                <p className="font-medium text-foreground truncate">{student.name || "—"}{TEST_ACCOUNT_EMAIL.test(student.email) && <TestBadge />}</p>
                                                 <p className="text-xs text-muted-foreground truncate">{student.email}</p>
                                             </div>
                                             {rowActions(student, "h-8 w-8 -mr-2 cursor-pointer")}
@@ -485,5 +491,9 @@ const AdminStudents = () => {
         </>
     );
 };
+
+const TestBadge = () => (
+    <span className="ml-2 inline-block rounded-full bg-accent/20 px-2 py-0.5 align-middle text-[10px] font-semibold text-foreground">Test account</span>
+);
 
 export default AdminStudents;

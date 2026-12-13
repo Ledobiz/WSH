@@ -2,6 +2,8 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import crypto from "crypto";
+import * as z from "zod";
 import prisma from "@/src/lib/prisma";
 import { paginateQuery } from "@/src/utils/pagination";
 import { inngest } from "@/src/inngest/client";
@@ -9,6 +11,7 @@ import { requireAdmin } from "@/src/lib/auth-guard";
 import { enrollStudentInCourse } from "@/src/lib/enrollment";
 import { removeStudentFromCourse, giveStudentNewlyAvailableLectureContents } from "@/src/services/student/course";
 import { courseProgress } from "@/src/utils/progress_functions";
+import { hashPassword } from "@/src/utils/server_functions";
 
 export type StudentListFilters = {
     status?: 'all' | 'active' | 'inactive';
@@ -232,6 +235,61 @@ export const getStudentCourseContent = async (userId: string, courseId: string) 
 export const assignCourseToStudent = async (userId: string, courseId: string) => {
     await requireAdmin();
     return enrollStudentInCourse(userId, courseId, true);
+}
+
+const testAccountSchema = z.object({
+    name: z.string().trim().min(2, "Enter a name for the account").max(100),
+    email: z.string().trim().toLowerCase().email("Enter a valid email address").max(191),
+    courseIds: z.array(z.string().min(1)).min(1, "Choose at least one course").max(50),
+});
+
+/** Letters and digits that are hard to mix up when typed from a screen (no 0/O, 1/l/I). */
+const PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+const newPassword = (length = 14) => Array.from({ length }, () => PASSWORD_CHARS[crypto.randomInt(PASSWORD_CHARS.length)]).join("");
+
+/**
+ * Makes a student account for app store reviewers (Google Play, App Store): signed in with
+ * an email address and a password made here, and enrolled in the chosen courses for free,
+ * the same way as "Enroll in Course". The password is returned once, to show to the admin.
+ */
+export const createTestAccount = async (input: { name: string; email: string; courseIds: string[] }) => {
+    await requireAdmin();
+    const parsed = testAccountSchema.safeParse(input);
+    if (!parsed.success) {
+        return { success: false as const, message: parsed.error.issues[0]?.message ?? "Check the details and try again." };
+    }
+    const { name, email, courseIds } = parsed.data;
+
+    try {
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (existing) return { success: false as const, message: "An account already uses this email address. Use another one." };
+
+        const courses = await prisma.course.findMany({ where: { id: { in: courseIds }, deletedAt: null }, select: { id: true } });
+        if (courses.length !== courseIds.length) return { success: false as const, message: "One of the chosen courses is no longer available. Reload the page and try again." };
+
+        const password = newPassword();
+        const user = await prisma.user.create({
+            data: { name, email, password: await hashPassword(password), role: "student", isActive: true },
+        });
+
+        const failed: string[] = [];
+        for (const courseId of courseIds) {
+            const result = await enrollStudentInCourse(user.id, courseId, true);
+            if (!result.success) failed.push(courseId);
+        }
+
+        return {
+            success: true as const,
+            email,
+            password,
+            message: failed.length
+                ? `Account created, but ${failed.length} course(s) couldn't be added. Add them from "Enroll in Course".`
+                : "Test account created.",
+        };
+    } catch (error) {
+        console.log("Error creating test account:", error);
+        return { success: false as const, message: "Couldn't create the test account. Please try again." };
+    }
 }
 
 export const courseReviews = async (page: number = 1, pageSize: number = 20) => {
