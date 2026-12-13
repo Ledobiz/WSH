@@ -36,6 +36,7 @@ model User {
   certificateRequests         CertificateRequest[] @relation("CertificateRequestUser")
   reviewedCertificateRequests CertificateRequest[] @relation("CertificateRequestReviewer")
   mobileDevices               MobileDevice[]
+  sentMobileAnnouncements     MobileAnnouncement[]
 
   @@index(email)
   @@index(uid)
@@ -546,6 +547,9 @@ model MobileDevice {
   // Offline lessons stay playable for 60 days from the last check-in.
   lastCheckInAt            DateTime?
   notificationsReadAt      DateTime?
+  // OneSignal push subscription for this phone; null while the student has pushes turned off.
+  pushSubscriptionId       String?          @db.VarChar(64)
+  pushUpdatedAt            DateTime?
   lastSeenAt               DateTime         @default(now())
   revokedAt                DateTime?
   createdAt                DateTime         @default(now())
@@ -555,6 +559,25 @@ model MobileDevice {
   @@unique([userId, deviceId])
   @@index(previousRefreshTokenHash)
   @@index(revokedAt)
+  @@index(pushSubscriptionId)
+}
+
+/// A message an admin sends to every student using the mobile app. It shows on the app's
+/// Notifications screen and is pushed to phones that allow notifications.
+model MobileAnnouncement {
+  id         String    @id @default(uuid()) @db.VarChar(191)
+  title      String    @db.VarChar(120)
+  body       String    @db.VarChar(1000)
+  sentById   String?   @db.VarChar(191)
+  sentBy     User?     @relation(fields: [sentById], references: [id])
+  // Phones the push was handed to, and phones that refused it.
+  pushSent   Int       @default(0)
+  pushFailed Int       @default(0)
+  createdAt  DateTime  @default(now())
+  deletedAt  DateTime?
+
+  @@index(createdAt)
+  @@index(deletedAt)
 }
 
 enum MobileDownloadQuality {

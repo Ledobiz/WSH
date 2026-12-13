@@ -12,10 +12,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 import ScrollToTop from "@/src/components/website/ScrollToTop";
 
-import { LayoutDashboard, Users, BookOpen, DollarSign, MessageSquare, BarChart3, Tag, Ticket, Menu, X, ChevronLeft, Shield, Newspaper, Award } from "lucide-react";
+import { LayoutDashboard, Users, BookOpen, DollarSign, MessageSquare, BarChart3, Tag, Ticket, Menu, X, ChevronLeft, Shield, Newspaper, Award, BellRing } from "lucide-react";
 import {
     adminAnalyticsUrl, adminBlogUrl, adminCertificatesUrl, adminCouponsUrl, adminCourseCategoryUrl, adminCoursesUrl, adminDashboardUrl,
-    adminReviewssUrl, adminStudentsUrl, earningsUrl,
+    adminNotificationsUrl, adminReviewssUrl, adminStudentsUrl, earningsUrl,
 } from "@/src/utils/url";
 import Link from "next/link";
 import Logout from "@/src/components/learners/Logout";
@@ -30,6 +30,7 @@ const navItems = [
     { label: "Finances", path: earningsUrl, icon: DollarSign },
     { label: "Reviews", path: adminReviewssUrl, icon: MessageSquare },
     { label: "Certificates", path: adminCertificatesUrl, icon: Award },
+    { label: "App Notifications", path: adminNotificationsUrl, icon: BellRing },
     { label: "Blog", path: adminBlogUrl, icon: Newspaper },
     { label: "Analytics", path: adminAnalyticsUrl, icon: BarChart3 },
 ];

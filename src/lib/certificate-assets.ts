@@ -7,7 +7,7 @@ import { CERTIFICATE_LIMITS, UploadedAsset } from "@/src/utils/certificate";
 // request bodies at ~4.5 MB); instead the server signs each upload with a
 // public_id it chooses, and later verifies Cloudinary's response signature.
 
-export type CertificateAssetKind = "practicals" | "signatures" | "reviews";
+export type CertificateAssetKind = "practicals" | "signatures" | "reviews" | "avatars";
 
 export interface SignedUpload {
     cloudName: string;
@@ -18,7 +18,7 @@ export interface SignedUpload {
 }
 
 const prefixFor = (userId: string, kind: CertificateAssetKind) =>
-    kind === "reviews" ? `wsh/reviews/${userId}/` : `wsh/certificates/${userId}/${kind}/`;
+    kind === "reviews" ? `wsh/reviews/${userId}/` : kind === "avatars" ? `wsh/avatars/${userId}/` : `wsh/certificates/${userId}/${kind}/`;
 
 // Present in the Cloudinary SDK at runtime (lib/utils) but missing from its typings.
 const verifyResponseSignature = (publicId: string, version: number, signature: string): boolean =>

@@ -11,25 +11,26 @@ const NEW_LESSON_AFTER_MS = 60 * 60 * 1000;
 
 type Notice = {
     id: string;
-    kind: "certificate" | "changes" | "review" | "lesson";
+    kind: "certificate" | "changes" | "review" | "lesson" | "announcement";
     title: string;
     body: string;
     at: Date;
     unread: boolean;
-    /** The app screen to open. */
+    /** The app screen to open; empty for a message from the team. */
     href: string;
 };
 
 /**
  * GET /api/mobile/v1/notifications — Notifications (02c), built from data the website already
- * has: certificate decisions, finished courses not yet reviewed, and lessons added to a course.
+ * has: certificate decisions, finished courses not yet reviewed, lessons added to a course, and
+ * messages the team sent to everyone using the app (admin "App Notifications").
  * Reminders that only the phone knows (check-ins, finished downloads) are made by the app.
  */
 export const GET = handle(async (req: NextRequest) => {
     const { user, device } = await requireMobileUser(req);
     const since = new Date(Date.now() - WINDOW_MS);
 
-    const [requests, enrollments, reviewed] = await Promise.all([
+    const [requests, enrollments, reviewed, announcements] = await Promise.all([
         prisma.certificateRequest.findMany({
             where: { userId: user.id, status: { in: ["approved", "rejected"] }, reviewedAt: { gte: since } },
             select: { id: true, status: true, reviewedAt: true, attempt: true, course: { select: { id: true, title: true } } },
@@ -49,10 +50,23 @@ export const GET = handle(async (req: NextRequest) => {
             },
         }),
         prisma.studentReview.findMany({ where: { userId: user.id }, select: { courseId: true } }),
+        prisma.mobileAnnouncement.findMany({
+            where: { deletedAt: null, createdAt: { gte: since } },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+            select: { id: true, title: true, body: true, createdAt: true },
+        }),
     ]);
     const hasReview = new Set(reviewed.map((r) => r.courseId));
 
-    const notices: Omit<Notice, "unread">[] = [];
+    const notices: Omit<Notice, "unread">[] = announcements.map((a) => ({
+        id: `announcement-${a.id}`,
+        kind: "announcement",
+        title: a.title,
+        body: a.body,
+        at: a.createdAt,
+        href: "",
+    }));
     for (const r of requests) {
         if (r.status === "approved") {
             notices.push({ id: `cert-${r.id}-${r.attempt}`, kind: "certificate", title: "Your certificate is ready", body: `${r.course.title} was approved. Download or share it now.`, at: r.reviewedAt!, href: "/certificates" });
