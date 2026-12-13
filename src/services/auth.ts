@@ -11,8 +11,13 @@ import { createUserSession, removeUserFromSession, SESSION_TTL } from "@/src/uti
 import { Resend } from "resend";
 import { render } from "@react-email/render";
 import PasswordResetEmail from "../components/emails/PasswordResetEmail";
+import { CAPTCHA_FAILED_MESSAGE, verifyTurnstile } from "@/src/lib/turnstile";
 
-export async function signIn(unsafeData: z.infer<typeof signInSchema>) {
+export async function signIn(unsafeData: z.infer<typeof signInSchema>, captchaToken?: string | null) {
+    if (!(await verifyTurnstile(captchaToken, "login"))) {
+        return { success: false, errors: CAPTCHA_FAILED_MESSAGE }
+    }
+
     const { success, data, error } = signInSchema.safeParse(unsafeData)
 
     if (!success) {
@@ -55,7 +60,11 @@ export async function signIn(unsafeData: z.infer<typeof signInSchema>) {
     }
 }
 
-export async function signUp(unsafeData: z.infer<typeof signUpSchema>) {
+export async function signUp(unsafeData: z.infer<typeof signUpSchema>, captchaToken?: string | null) {
+    if (!(await verifyTurnstile(captchaToken, "signup"))) {
+        return { success: false, errors: CAPTCHA_FAILED_MESSAGE, message: null }
+    }
+
     const { success, error, data } = signUpSchema.safeParse(unsafeData)
 
     if (!success) {
@@ -191,7 +200,11 @@ export async function logOut() {
     await removeUserFromSession();
 }
 
-export async function resetPassword(email: string) {
+export async function resetPassword(email: string, captchaToken?: string | null) {
+    if (!(await verifyTurnstile(captchaToken, "forgot_password"))) {
+        return { success: false, message: CAPTCHA_FAILED_MESSAGE }
+    }
+
     const user = await getUserByEmail(email);
 
     if (!user) {
@@ -247,7 +260,11 @@ export async function resetPassword(email: string) {
     }
 }
 
-export async function changePassword(email: string, token: string, newPassword: string) {
+export async function changePassword(email: string, token: string, newPassword: string, captchaToken?: string | null) {
+    if (!(await verifyTurnstile(captchaToken, "reset_password"))) {
+        return { success: false, message: CAPTCHA_FAILED_MESSAGE }
+    }
+
     // This is a public action, so check the types: a caller could send `token: null`,
     // which would otherwise match every account that never requested a reset.
     if (typeof email !== 'string' || typeof token !== 'string' || !token || typeof newPassword !== 'string' || newPassword.length < 8) {

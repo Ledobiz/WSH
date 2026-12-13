@@ -9,6 +9,7 @@ import { adminDashboardUrl, forgotPasswordUrl, studentDashboardUrl, studentProfi
 import { signIn } from "@/src/services/auth";
 import { encrypt } from "@/src/utils/encryption";
 import { useSearchParams } from "next/navigation";
+import Turnstile, { captchaEnabled } from "@/src/components/website/Turnstile";
 
 const LoginForm = () => {
     const [showPassword, setShowPassword] = useState(false);
@@ -19,6 +20,9 @@ const LoginForm = () => {
         email: '',
         password: '',
     }); 
+
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const returnUrl = searchParams?.get('return');
 
@@ -44,10 +48,17 @@ const LoginForm = () => {
             return;
         }
 
+        if (captchaEnabled && !captchaToken) {
+            toast.error('Please complete the security check');
+            return;
+        }
+
         setLoading(true);
 
         try {
-            const user = await signIn(formData);
+            const user = await signIn(formData, captchaToken);
+            // Each check can be used once: get a fresh one for the next try.
+            if (!user.success) setCaptchaReset((n) => n + 1);
 
             if (user.success) {
                 const storageData = {
@@ -89,6 +100,7 @@ const LoginForm = () => {
         } catch (error) {
             console.log(error);
             toast.error('Something went wrong. Please try again.');
+            setCaptchaReset((n) => n + 1);
             setLoading(false);
         }
     };
@@ -136,6 +148,8 @@ const LoginForm = () => {
                     Forgot password?
                 </Link>
             </div>
+
+            <Turnstile action="login" onToken={setCaptchaToken} resetKey={captchaReset} />
 
             <LoadingButton 
                 variant="hero" 

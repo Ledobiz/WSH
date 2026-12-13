@@ -3,6 +3,7 @@
 import { Badge } from "@/src/components/ui/badge";
 import LoadingButton from "@/src/components/website/LoadingButton";
 import { sendMessageToCeo } from "@/src/services/website/contact";
+import Turnstile, { captchaEnabled } from "@/src/components/website/Turnstile";
 import { motion } from "framer-motion";
 import { Mail, Phone, MapPin, Send, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
@@ -17,6 +18,8 @@ const ContactUs = () => {
     });
     const [sending, setSending] = useState(false);
     const [sent, setSent] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const handleInputChange = (field: string, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -35,22 +38,29 @@ const ContactUs = () => {
             return;
         }
 
+        if (captchaEnabled && !captchaToken) {
+            toast.error('Please complete the security check');
+            return;
+        }
+
         setSending(true);
 
         try {
-            const contact = await sendMessageToCeo(formData.name, formData.email, formData.subject, formData.message);
+            const contact = await sendMessageToCeo(formData.name, formData.email, formData.subject, formData.message, captchaToken);
             
             if (contact.success) {               
                 setSent(true);
             }
             else {
-                toast.error('Validation error');    
+                toast.error(contact.message || 'Validation error');    
             }
         } catch (error) {
             console.log(error);
             toast.error('Something went wrong. Please try again.');
         } finally {
             setSending(false);
+            // Each check can be used once: get a fresh one for the next message.
+            setCaptchaReset((n) => n + 1);
         }
     }
 
@@ -149,6 +159,7 @@ const ContactUs = () => {
                                         className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none transition-shadow"
                                     />
                                 </div>
+                                <Turnstile action="contact" onToken={setCaptchaToken} resetKey={captchaReset} />
                                 <LoadingButton variant="hero" size="lg" className="w-full h-12" loading={sending} type="submit">
                                     <Send className="h-4 w-4" /> Send Message
                                 </LoadingButton>

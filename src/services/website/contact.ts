@@ -3,8 +3,13 @@
 import ContactUsEmail from "@/src/components/emails/ContactUsEmail";
 import { render } from "@react-email/render";
 import { Resend } from "resend";
+import { CAPTCHA_FAILED_MESSAGE, verifyTurnstile } from "@/src/lib/turnstile";
 
-export const sendMessageToCeo = async (name: string, email: string, subject: string, message: string) => {
+export const sendMessageToCeo = async (name: string, email: string, subject: string, message: string, captchaToken?: string | null) => {
+    if (!(await verifyTurnstile(captchaToken, "contact"))) {
+        return { success: false, message: CAPTCHA_FAILED_MESSAGE }
+    }
+
     try {
         const resend = new Resend(process.env.RESEND_API_KEY!);
 

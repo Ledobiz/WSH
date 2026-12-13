@@ -9,11 +9,14 @@ import { ArrowRight, ArrowLeft, Mail } from "lucide-react";
 import LoadingButton from "@/src/components/website/LoadingButton";
 import { loginUrl } from "@/src/utils/url";
 import { resetPassword } from "@/src/services/auth";
+import Turnstile, { captchaEnabled } from "@/src/components/website/Turnstile";
 
 const ForgotPassword = () => {
     const [email, setEmail] = useState('');
     const [sent, setSent] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -23,10 +26,15 @@ const ForgotPassword = () => {
             return;
         }
         
+        if (captchaEnabled && !captchaToken) {
+            toast.error("Please complete the security check.");
+            return;
+        }
+
         setLoading(true);
 
         try {
-            const response = await resetPassword(email);
+            const response = await resetPassword(email, captchaToken);
             if (response.success) {
                 toast.success(response.message || "Password reset link sent to your email.");
             } 
@@ -40,6 +48,8 @@ const ForgotPassword = () => {
         }
         finally {
             setLoading(false);
+            // Each check can be used once: get a fresh one for the next try.
+            setCaptchaReset((n) => n + 1);
         }
     };
 
@@ -91,6 +101,7 @@ const ForgotPassword = () => {
                                         className="w-full h-11 px-4 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-shadow"
                                     />
                                 </div>
+                                <Turnstile action="forgot_password" onToken={setCaptchaToken} resetKey={captchaReset} />
                                 <LoadingButton variant="hero" size="lg" className="w-full h-12 cursor-pointer" loading={loading} type="submit">
                                     Send Reset Link <ArrowRight className="h-4 w-4" />
                                 </LoadingButton>

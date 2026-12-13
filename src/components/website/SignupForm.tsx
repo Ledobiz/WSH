@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { toast } from 'react-toastify'
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import LoadingButton from './LoadingButton';
+import Turnstile, { captchaEnabled } from './Turnstile';
 
 const SignupForm = () => {
     const router = useRouter();
@@ -19,6 +20,9 @@ const SignupForm = () => {
         email: '',
         password: '',
     });
+
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const returnUrl = searchParams?.get('return');
 
@@ -39,10 +43,17 @@ const SignupForm = () => {
             return;
         }
 
+        if (captchaEnabled && !captchaToken) {
+            toast.error('Please complete the security check');
+            return;
+        }
+
         setLoading(true);
 
         try {
-            const user = await signUp(formData);
+            const user = await signUp(formData, captchaToken);
+            // Each check can be used once: get a fresh one for the next try.
+            if (!user.success) setCaptchaReset((n) => n + 1);
 
             if (user.success) {
                 const storageData = {
@@ -71,6 +82,7 @@ const SignupForm = () => {
         } catch (error) {
             console.log(error);
             toast.error('Something went wrong. Please try again.');
+            setCaptchaReset((n) => n + 1);
             setLoading(false);
         }
     }
@@ -124,6 +136,8 @@ const SignupForm = () => {
                     </div>
                 </div>
             </div>
+
+            <Turnstile action="signup" onToken={setCaptchaToken} resetKey={captchaReset} />
 
             <LoadingButton 
                 variant="hero" 

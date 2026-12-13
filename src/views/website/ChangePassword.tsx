@@ -8,6 +8,7 @@ import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, AlertTriangle } fro
 import { toast } from "sonner";
 import LoadingButton from "@/src/components/website/LoadingButton";
 import { changePassword } from "@/src/services/auth";
+import Turnstile, { captchaEnabled } from "@/src/components/website/Turnstile";
 import { forgotPasswordUrl, loginUrl } from "@/src/utils/url";
 
 const ChangePassword = () => {
@@ -21,6 +22,8 @@ const ChangePassword = () => {
     const [confirm, setConfirm] = useState("");
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaReset, setCaptchaReset] = useState(0);
 
     const passwordsMatch = password.length > 0 && password === confirm;
     const isStrong = password.length >= 8;
@@ -34,9 +37,14 @@ const ChangePassword = () => {
             return;
         }
 
+        if (captchaEnabled && !captchaToken) {
+            toast.error("Please complete the security check.");
+            return;
+        }
+
         setLoading(true);
         try {
-            const response = await changePassword(email, token, password);
+            const response = await changePassword(email, token, password, captchaToken);
             if (response.success) {
                 setDone(true);
                 toast.success(response.message);
@@ -48,6 +56,8 @@ const ChangePassword = () => {
             toast.error("Something went wrong. Please try again.");
         } finally {
             setLoading(false);
+            // Each check can be used once: get a fresh one for the next try.
+            setCaptchaReset((n) => n + 1);
         }
     };
 
@@ -151,6 +161,7 @@ const ChangePassword = () => {
                                         </p>
                                     )}
                                 </div>
+                                <Turnstile action="reset_password" onToken={setCaptchaToken} resetKey={captchaReset} />
                                 <LoadingButton
                                     variant="hero"
                                     size="lg"
