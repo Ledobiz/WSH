@@ -1,7 +1,7 @@
 'use client';
 
 import Link from "next/link";
-import { Heart, Facebook, Instagram } from "lucide-react";
+import { Heart, Facebook, Instagram, Smartphone } from "lucide-react";
 import { aboutUsUrl, blogUrl, contactUsUrl, coursesUrl, faq, privacyPolicyUrl, refundPolicyUrl, reviewsUrl, termsAndConditionsUrl } from "@/src/utils/url";
 
 const Footer = () => {
@@ -19,6 +19,10 @@ const Footer = () => {
                         </div>
                         <p className="text-sm opacity-70 leading-relaxed">
                             Empowering women with practical, income-generating skills. Learn at your own pace and turn your passion into profit.
+                        </p>
+                        <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-background/20 px-3 py-1 text-xs">
+                            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                            Android app coming soon
                         </p>
                         <div className="flex items-center gap-3 mt-4">
                             <a href="https://www.facebook.com/womenskillshub" target="_blank" rel="noopener noreferrer" className="opacity-70 hover:opacity-100 transition-opacity">

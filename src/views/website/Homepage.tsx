@@ -15,6 +15,7 @@ import CourseCardSkeleton from "@/src/components/website/CourseCardSkeleton";
 import CourseCard from "@/src/components/website/CourseCard";
 import { getTotalLectures } from "@/src/utils/client_functions";
 import ReviewCarousel from "@/src/components/website/ReviewCarousel";
+import MobileAppSection from "@/src/components/website/MobileAppSection";
 import { categoryCourses, homepageCourses } from "@/src/services/website/course";
 
 type CategoryInterface = Prisma.CategoryGetPayload<{
@@ -257,6 +258,8 @@ const Homepage = () => {
             </section>
 
             <ReviewCarousel />
+
+            <MobileAppSection />
 
             {/* CTA */}
             <section className="py-16 md:py-24 bg-primary relative overflow-hidden">
