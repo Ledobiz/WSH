@@ -52,14 +52,23 @@ export async function pickMp4(videoId: string, quality: MobileDownloadQuality) {
     return null;
 }
 
-/** Download sizes of several lessons at both qualities, a few lookups at a time. */
+/** Every MP4 file either quality may use, each checked once. */
+const ALL_MP4_FILES = [...new Set([...MP4_FILES.hd, ...MP4_FILES.standard])];
+
+/**
+ * Download sizes of several lessons at both qualities, a few lessons at a time. A lesson's
+ * files are all checked at once (the same answer pickMp4 gives, without waiting on each
+ * missing size in turn), so the download sheet isn't kept waiting on a long course.
+ */
 export async function lessonSizes(lessons: { id: string; videoId: string }[]) {
     const result: { id: string; standard: number | null; hd: number | null }[] = [];
     const queue = [...lessons];
     const worker = async () => {
         for (let lesson = queue.shift(); lesson; lesson = queue.shift()) {
-            const [standard, hd] = await Promise.all([pickMp4(lesson.videoId, "standard"), pickMp4(lesson.videoId, "hd")]);
-            result.push({ id: lesson.id, standard: standard?.bytes ?? null, hd: hd?.bytes ?? null });
+            const videoId = lesson.videoId;
+            const found = new Map(await Promise.all(ALL_MP4_FILES.map(async (file) => [file, await mp4Bytes(videoId, file)] as const)));
+            const best = (quality: MobileDownloadQuality) => MP4_FILES[quality].map((file) => found.get(file)).find((bytes) => bytes) ?? null;
+            result.push({ id: lesson.id, standard: best("standard"), hd: best("hd") });
         }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
