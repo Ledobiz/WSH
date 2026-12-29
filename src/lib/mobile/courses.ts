@@ -1,24 +1,22 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/src/lib/prisma";
+import { studentComponentOrder, studentModuleOrder } from "@/src/lib/course-order";
 import { MobileError } from "./http";
 
 // Builds the course, module and lesson data the student app shows. Everything is read
 // from the student's own copy of the course (StudentModule / StudentModuleComponent),
 // with the same ordering and "deleted" rules as the website's lecture page.
 
-const order = [{ sorting: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] satisfies
-    Prisma.StudentModuleOrderByWithRelationInput[];
-
 const ENROLLMENT_INCLUDE = {
     course: { include: { category: true } },
     certificateRequest: { select: { status: true, rejectionReason: true, approvedAt: true } },
     studentModules: {
         where: { deletedAt: null },
-        orderBy: order,
+        orderBy: studentModuleOrder,
         include: {
             studentModuleComponents: {
                 where: { deletedAt: null },
-                orderBy: order,
+                orderBy: studentComponentOrder,
                 include: {
                     studentLectureRecords: {
                         where: { deletedAt: null },
@@ -216,10 +214,10 @@ export async function findOwnLesson(userId: string, lessonId: string) {
 export async function lessonCodes(userId: string, courseId?: string) {
     const modules = await prisma.studentModule.findMany({
         where: { deletedAt: null, student: { userId, deletedAt: null, ...(courseId ? { courseId } : {}) } },
-        orderBy: order,
+        orderBy: studentModuleOrder,
         select: {
             studentId: true,
-            studentModuleComponents: { where: { deletedAt: null }, orderBy: order, select: { id: true, name: true } },
+            studentModuleComponents: { where: { deletedAt: null }, orderBy: studentComponentOrder, select: { id: true, name: true } },
         },
     });
     const codes = new Map<string, { code: string; title: string }>();

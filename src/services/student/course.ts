@@ -9,6 +9,7 @@ import { render } from "@react-email/render";
 import { Prisma } from "@prisma/client";
 import { requireAdmin, requireSelf, requireUser, resolveActingUserId } from "@/src/lib/auth-guard";
 import { syncCourseCompletion } from "@/src/lib/course-progress";
+import { studentComponentOrder, studentModuleOrder } from "@/src/lib/course-order";
 
 export const ongoingCourses = async (userId: string) => {
     try {
@@ -31,19 +32,13 @@ export const ongoingCourses = async (userId: string) => {
                     where: {
                         deletedAt: null,
                     },
-                    orderBy: [
-                        { sorting: { sort: 'asc', nulls: 'last' } },
-                        { createdAt: 'asc' },
-                    ],
+                    orderBy: studentModuleOrder,
                     include: {
                         studentModuleComponents: {
                             where: {
                                 deletedAt: null
                             },
-                            orderBy: [
-                                { sorting: { sort: 'asc', nulls: 'last' } },
-                                { createdAt: 'asc' },
-                            ]
+                            orderBy: studentComponentOrder
                         }
                     }
                 }
@@ -120,19 +115,13 @@ export const myLecture = async (userId?: string, courseId?: string, moduleId?: s
                     where: {
                         deletedAt: null
                     },
-                    orderBy: [
-                        { sorting: { sort: 'asc', nulls: 'last' } },
-                        { createdAt: 'asc' },
-                    ],
+                    orderBy: studentModuleOrder,
                     include: {
                         studentModuleComponents: {
                             where: {
                                 deletedAt: null
                             },
-                            orderBy: [
-                                { sorting: { sort: 'asc', nulls: 'last' } },
-                                { createdAt: 'asc' },
-                            ]
+                            orderBy: studentComponentOrder
                         }
                     }
                 }
@@ -208,10 +197,7 @@ export const myLecture = async (userId?: string, courseId?: string, moduleId?: s
                         }
                     }
                 },
-                orderBy: [
-                    { sorting: { sort: 'asc', nulls: 'last' } },
-                    { createdAt: 'asc' },
-                ],
+                orderBy: studentModuleOrder,
             });
 
             // Get the first component of the module
@@ -226,13 +212,14 @@ export const myLecture = async (userId?: string, courseId?: string, moduleId?: s
                 >(Prisma.sql`
                     SELECT smc.*, slr."id" AS "lectureRecordId", slr."status" AS "lectureStatus"
                     FROM "StudentModuleComponent" smc
+                    JOIN "ModuleComponent" mc ON mc."id" = smc."moduleComponentId"
                     LEFT JOIN "StudentLectureRecord" slr
                         ON slr."studentModuleComponentId" = smc."id"
                         AND slr."studentModuleId" = ${studentModule.id}
                         AND slr."deletedAt" IS NULL
                     WHERE smc."studentModuleId" = ${studentModule.id}
                         AND smc."deletedAt" IS NULL
-                    ORDER BY smc."sorting" ASC NULLS LAST, smc."createdAt" ASC
+                    ORDER BY mc."sorting" ASC NULLS LAST, mc."createdAt" ASC
                     LIMIT 1
                 `);
 
@@ -1170,13 +1157,14 @@ const lectureModuleComponent = async (studentModuleId: string) => {
     return await prisma.$queryRaw(Prisma.sql`
         SELECT smc.*, slr."id" AS "lectureRecordId", slr."status" AS "lectureStatus"
         FROM "StudentModuleComponent" smc
+        JOIN "ModuleComponent" mc ON mc."id" = smc."moduleComponentId"
         LEFT JOIN "StudentLectureRecord" slr
             ON slr."studentModuleComponentId" = smc."id"
             AND slr."studentModuleId" = ${studentModuleId}
             AND slr."deletedAt" IS NULL
         WHERE smc."studentModuleId" = ${studentModuleId}
             AND smc."deletedAt" IS NULL
-        ORDER BY smc."sorting" ASC NULLS LAST, smc."createdAt" ASC
+        ORDER BY mc."sorting" ASC NULLS LAST, mc."createdAt" ASC
     `);
 }
 
@@ -1194,17 +1182,14 @@ const getNextAndPreviousComponents = async (
         };
     }
 
-    // Ensure a deterministic module order (prefer sorting, fallback to createdAt)
+    // Ensure a deterministic module order (same as the sidebar)
     const allModules = await prisma.studentModule.findMany({
         where: {
             studentId,
             deletedAt: null,
             isActive: true,
         },
-        orderBy: [
-            { sorting: 'asc' },
-            { createdAt: 'asc' },
-        ],
+        orderBy: studentModuleOrder,
     });
 
     const currentModuleIndex = allModules.findIndex(m => m.id === currentModuleId);

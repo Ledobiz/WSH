@@ -5,6 +5,7 @@
 import crypto from "crypto";
 import * as z from "zod";
 import prisma from "@/src/lib/prisma";
+import { studentComponentOrder, studentModuleOrder } from "@/src/lib/course-order";
 import { paginateQuery } from "@/src/utils/pagination";
 import { inngest } from "@/src/inngest/client";
 import { requireAdmin } from "@/src/lib/auth-guard";
@@ -186,17 +187,11 @@ export const getStudentCourseContent = async (userId: string, courseId: string) 
                 course: { select: { id: true, title: true } },
                 studentModules: {
                     where: { deletedAt: null },
-                    orderBy: [
-                        { sorting: { sort: 'asc', nulls: 'last' } },
-                        { createdAt: 'asc' },
-                    ],
+                    orderBy: studentModuleOrder,
                     include: {
                         studentModuleComponents: {
                             where: { deletedAt: null },
-                            orderBy: [
-                                { sorting: { sort: 'asc', nulls: 'last' } },
-                                { createdAt: 'asc' },
-                            ],
+                            orderBy: studentComponentOrder,
                             include: {
                                 studentLectureRecords: {
                                     where: { deletedAt: null },
