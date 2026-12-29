@@ -18,7 +18,19 @@ import DashboardHeader from "@/src/components/learners/DashboardHeader";
 import { SettingsSkeleton } from "@/src/components/learners/LMSSkeletons";
 import LoadingButton from "@/src/components/website/LoadingButton";
 
-const mapDbRecordsToForm = (user: any) => {
+interface ProfileFormData {
+    name: string;
+    email: string;
+    phone: string;
+    country: string;
+    state: string;
+    city: string;
+    gender: string;
+    // Only set when a new picture is picked; the saved image URL lives in avatarUrl
+    avatar?: File;
+}
+
+const mapDbRecordsToForm = (user: any): ProfileFormData => {
     return {
         name: user.name,
         email: user.email,
@@ -27,7 +39,6 @@ const mapDbRecordsToForm = (user: any) => {
         state: user?.state ?? '',
         city: user?.city ?? '',
         gender: user?.gender ?? '',
-        avatar: user?.image ?? '',
     }
 }
 
@@ -39,7 +50,7 @@ const ProfilePage = () => {
     const [updatingPassword, setUpdatingPassword] = useState<boolean>(false);
     const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(user?.image);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const [formData, setFormData] = useState({
+    const [formData, setFormData] = useState<ProfileFormData>({
         name: "",
         email: "",
         phone: "",
@@ -137,14 +148,13 @@ const ProfilePage = () => {
                 setAvatarUrl(mergedUser.image);
             }
 
-            setUpdating(false);
-
             if (returnUrl) {
                 router.push(decodeURIComponent(returnUrl));
             }
         } catch (error) {
             console.log(error);
             toast.error("Something went wrong. Please try again.");
+        } finally {
             setUpdating(false);
         }
     };
@@ -210,7 +220,9 @@ const ProfilePage = () => {
     };
 
     const removeAvatar = () => {
-        setAvatarUrl(null);
+        // Discarding a newly picked picture brings back the saved one, if any
+        setAvatarUrl(formData.avatar ? user?.image : null);
+        setFormData((prev) => ({ ...prev, avatar: undefined }));
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
 
@@ -268,7 +280,7 @@ const ProfilePage = () => {
                             </div>
                             <div>
                                 <p className="text-sm font-medium text-foreground">Profile Picture</p>
-                                <p className="text-xs text-muted-foreground">JPG, PNG or GIF. Max 2MB.</p>
+                                <p className="text-xs text-muted-foreground">Optional. JPG, PNG or GIF. Max 2MB.</p>
                                 {avatarUrl && (
                                     <button
                                         onClick={removeAvatar}
