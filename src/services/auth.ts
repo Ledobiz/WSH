@@ -1,5 +1,6 @@
 'use server'
 
+import { headers } from "next/headers";
 import * as z from "zod";
 import { signInSchema, signUpSchema } from "@/src/validations/auth_validation";
 import prisma from "@/src/lib/prisma";
@@ -12,6 +13,7 @@ import { Resend } from "resend";
 import { render } from "@react-email/render";
 import PasswordResetEmail from "../components/emails/PasswordResetEmail";
 import { CAPTCHA_FAILED_MESSAGE, verifyTurnstile } from "@/src/lib/turnstile";
+import { TOO_MANY_SIGN_INS_MESSAGE, withinSignInLimit } from "@/src/lib/mobile/rate-limit";
 
 export async function signIn(unsafeData: z.infer<typeof signInSchema>, captchaToken?: string | null) {
     if (!(await verifyTurnstile(captchaToken, "login"))) {
@@ -26,6 +28,11 @@ export async function signIn(unsafeData: z.infer<typeof signInSchema>, captchaTo
             errors: getFirstErrorFromFieldSubmission(error.flatten().fieldErrors),
             message: 'Validation error'
         }
+    }
+
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!(await withinSignInLimit(ip, data.email))) {
+        return { success: false, errors: TOO_MANY_SIGN_INS_MESSAGE }
     }
 
     const result = await verifyEmailPassword(data.email, data.password);

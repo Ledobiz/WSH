@@ -32,3 +32,17 @@ export async function withinRateLimit(key: string, limit: number, windowSeconds:
         return true;
     }
 }
+
+export const TOO_MANY_SIGN_INS_MESSAGE = "Too many sign-in attempts. Please wait a few minutes and try again.";
+
+/**
+ * Counts one email + password attempt. The website and the app share these counters, so
+ * switching between them doesn't give anyone extra guesses.
+ */
+export async function withinSignInLimit(ip: string, email: string): Promise<boolean> {
+    const [ipOk, emailOk] = await Promise.all([
+        withinRateLimit(`sign-in:ip:${ip}`, 20, 10 * 60),
+        withinRateLimit(`sign-in:email:${email.toLowerCase()}`, 10, 15 * 60),
+    ]);
+    return ipOk && emailOk;
+}
