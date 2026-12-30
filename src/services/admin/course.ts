@@ -3,6 +3,7 @@
 import { requireAdmin } from "@/src/lib/auth-guard";
 import * as z from "zod";
 import prisma from "@/src/lib/prisma";
+import { clearShowcaseCache } from "@/src/lib/public-cache";
 import { deleteFromCloudinary, fileToBuffer, uploadToCloudinary } from "@/src/utils/server_functions";
 import { getFirstErrorFromFieldSubmission, sluggify } from "@/src/utils/client_functions";
 import { CreateCourseValidation } from "@/src/validations/CourseValidation";
@@ -272,6 +273,8 @@ export const updateCourse = async (id: string, unsafeData: z.infer<typeof Create
             }
         });
 
+        clearShowcaseCache();
+
         if (editCourse == null) {
             return {
                 success: false,
@@ -361,6 +364,7 @@ export const deleteCourse = async (id: string) => {
                 data: { deletedAt: new Date() },
             }),
         ]);
+        clearShowcaseCache();
 
         if (!deleted) {
             return {

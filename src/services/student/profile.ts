@@ -1,6 +1,7 @@
 'use server'
 
 import prisma from "@/src/lib/prisma";
+import { clearShowcaseCache } from "@/src/lib/public-cache";
 import { getFirstErrorFromFieldSubmission } from "@/src/utils/client_functions";
 import { deleteFromCloudinary, fileToBuffer, hashPassword, uploadToCloudinary, verifyPassword } from "@/src/utils/server_functions";
 import { ProfileValidation, PasswordChangeValidation } from "@/src/validations/ProfileValidation";
@@ -58,6 +59,7 @@ export const updateProfile = async (userId: string, unsafeData: z.infer<typeof P
                 gender: data.gender as UserGender,
             },
         });
+        clearShowcaseCache();
 
         return {
             success: true,

@@ -5,6 +5,7 @@
 import { Resend } from "resend";
 import { render } from "@react-email/render";
 import prisma from "@/src/lib/prisma";
+import { clearPracticalsCache } from "@/src/lib/public-cache";
 import { requireAdmin } from "@/src/lib/auth-guard";
 import { paginateQuery } from "@/src/utils/pagination";
 import CertificateStatusEmail from "@/src/components/emails/CertificateStatusEmail";
@@ -138,6 +139,7 @@ export const approveCertificateRequest = async (id: string, certificateName?: st
 
         if (result.count === 0) return { success: false, message: "This request is no longer pending. Please refresh." };
 
+        clearPracticalsCache();
         await notifyStudent(id);
         return { success: true, message: "Certificate approved. The student can now download it." };
     } catch (error) {
@@ -198,6 +200,7 @@ export const deleteCertificateRequestFile = async (fileId: string) => {
         if (!file) return { success: false, message: "File not found. Please refresh." };
 
         await prisma.certificateRequestFile.delete({ where: { id: file.id } });
+        clearPracticalsCache();
 
         try {
             await destroyCertificateAsset(file.publicId, file.resourceType);

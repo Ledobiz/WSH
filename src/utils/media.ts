@@ -3,6 +3,8 @@
 
 const CLOUDINARY = /^https:\/\/res\.cloudinary\.com\/[^/]+\/(image|video)\/upload\//;
 
+export const isCloudinaryUrl = (url: string) => CLOUDINARY.test(url);
+
 const insertTransform = (url: string, transform: string) =>
     url.replace(CLOUDINARY, (match) => `${match}${transform}/`);
 

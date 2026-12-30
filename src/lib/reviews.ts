@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/src/lib/prisma";
+import { clearReviewsCache } from "@/src/lib/public-cache";
 
 // Server-only review rules, shared by the website's review actions and the mobile API.
 // Not a 'use server' file: these take a user id, so they must never be callable from a browser.
@@ -88,6 +89,9 @@ export async function updateReviewForUser(userId: string, reviewId: string, data
         data: { rating: valid.rating, comment: valid.comment, images: data.images, isAnonymous: Boolean(data.anonymous) },
         include: REVIEW_INCLUDE,
     });
+
+    // The review may already be published.
+    clearReviewsCache();
 
     return { success: true, message: "Review updated!", review };
 }

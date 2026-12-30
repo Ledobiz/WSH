@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import * as z from "zod";
 import prisma from "@/src/lib/prisma";
+import { clearShowcaseCache } from "@/src/lib/public-cache";
 import { toPublicUser } from "@/src/lib/account";
 import { handle, ok, readBody, requireMobileUser } from "@/src/lib/mobile/http";
 import { uploadedAssetSchema, verifyUploads } from "@/src/lib/mobile/uploads";
@@ -68,6 +69,7 @@ export const PATCH = handle(async (req: NextRequest) => {
             ...(body.photo ? { image: body.photo.secureUrl } : {}),
         },
     });
+    clearShowcaseCache();
 
     return ok({ user: { ...toPublicUser(updated), watermark: watermarkFor(updated.id) } });
 });

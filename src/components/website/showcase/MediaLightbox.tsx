@@ -5,12 +5,16 @@ import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { imageLarge, videoPoster } from "@/src/utils/media";
+import { imageLarge } from "@/src/utils/media";
 
 export interface LightboxItem {
     id: string;
     type: "image" | "video";
     url: string;
+    /** Videos: the picture shown before playing. */
+    poster?: string;
+    /** Turns off the browser's save options (right-click, long-press, download button). */
+    viewOnly?: boolean;
     caption?: string;
     courseTitle?: string;
     courseHref?: string;
@@ -94,13 +98,20 @@ const LightboxBody = ({ items, startIndex }: { items: LightboxItem[]; startIndex
                 <div ref={emblaRef} className="h-full overflow-hidden">
                     <div className="flex h-full touch-pan-y">
                         {items.map((media, i) => (
-                            <div key={media.id} className="flex h-full min-w-0 flex-[0_0_100%] items-center justify-center px-2 sm:px-16">
+                            <div
+                                key={media.id}
+                                onContextMenu={media.viewOnly ? (e) => e.preventDefault() : undefined}
+                                className={`flex h-full min-w-0 flex-[0_0_100%] items-center justify-center px-2 sm:px-16 ${media.viewOnly ? "select-none [-webkit-touch-callout:none]" : ""}`}
+                            >
                                 {media.type === "video" ? (
                                     <video
                                         ref={(el) => { videoRefs.current[media.id] = el; }}
                                         src={Math.abs(i - current) <= 1 ? media.url : undefined}
-                                        poster={videoPoster(media.url, 960)}
+                                        poster={media.poster}
                                         controls
+                                        controlsList={media.viewOnly ? "nodownload noremoteplayback" : undefined}
+                                        disablePictureInPicture={media.viewOnly}
+                                        disableRemotePlayback={media.viewOnly}
                                         playsInline
                                         preload={i === current ? "metadata" : "none"}
                                         className="max-h-full max-w-full rounded-lg bg-black"

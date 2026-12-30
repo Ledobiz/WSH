@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { User } from "@prisma/client";
 import prisma from "@/src/lib/prisma";
+import { clearShowcaseCache } from "@/src/lib/public-cache";
 import { getUserByEmail, getUserByUid, createNewStudent } from "@/src/services/user";
 import { verifyPassword } from "@/src/utils/server_functions";
 
@@ -113,6 +114,7 @@ export const resolveGoogleAccount = async (idToken: string, audiences: string[])
                         name: existingByEmail.name ?? googleName,
                     },
                 });
+                clearShowcaseCache();
             } else {
                 // No account yet — create a fresh student.
                 user = await createNewStudent({

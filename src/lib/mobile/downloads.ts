@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import type { MobileDevice, MobileDownloadQuality } from "@prisma/client";
 import prisma from "@/src/lib/prisma";
-import { redisClient } from "@/src/lib/redis";
+import { cacheGet, cacheSet } from "@/src/lib/redis";
 import { signBunnyVideoFile } from "@/src/lib/bunny_token";
 import { MobileError } from "./http";
 
@@ -25,12 +25,8 @@ const MP4_FILES: Record<MobileDownloadQuality, string[]> = {
 /** Size in bytes of one MP4 file, or null if Bunny doesn't have it. Cached per video. */
 async function mp4Bytes(videoId: string, file: string): Promise<number | null> {
     const key = `bunny:mp4bytes:${videoId}:${file}`;
-    try {
-        const cached = await redisClient.get<number>(key);
-        if (typeof cached === "number") return cached > 0 ? cached : null;
-    } catch {
-        // Redis is a cache only; carry on without it.
-    }
+    const cached = await cacheGet<number>(key);
+    if (typeof cached === "number") return cached > 0 ? cached : null;
 
     const signed = signBunnyVideoFile(videoId, file, 60);
     if (!signed) throw new MobileError(503, "downloads_unavailable", "Downloads aren't available yet. Please try again later.");
@@ -39,7 +35,7 @@ async function mp4Bytes(videoId: string, file: string): Promise<number | null> {
     if (!res || (res.status !== 200 && res.status !== 404)) return null;
     const bytes = res.status === 200 ? Number(res.headers.get("content-length")) || 0 : 0;
 
-    await redisClient.set(key, bytes, { ex: SIZE_CACHE_SECONDS }).catch(() => {});
+    await cacheSet(key, bytes, SIZE_CACHE_SECONDS);
     return bytes > 0 ? bytes : null;
 }
 

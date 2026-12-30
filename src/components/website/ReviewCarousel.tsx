@@ -14,16 +14,19 @@ import type { PublicReview } from "@/src/lib/public-showcase";
 import { reviewsUrl } from "@/src/utils/url";
 
 // Testimonials: the 10 highest-rated published student reviews.
-const ReviewCarousel = () => {
-    const [reviews, setReviews] = useState<PublicReview[] | null>(null);
+// The page passes them in; if it has none (e.g. the database was unreachable), they're asked for here.
+const ReviewCarousel = ({ initialReviews }: { initialReviews: PublicReview[] }) => {
+    const [reviews, setReviews] = useState<PublicReview[] | null>(initialReviews.length > 0 ? initialReviews : null);
+    const needsLoading = initialReviews.length === 0;
     const [api, setApi] = useState<CarouselApi>();
     const [selected, setSelected] = useState(0);
 
     useEffect(() => {
+        if (!needsLoading) return;
         let active = true;
         getTopReviews(10).then((rows) => { if (active) setReviews(rows); }).catch(() => { if (active) setReviews([]); });
         return () => { active = false; };
-    }, []);
+    }, [needsLoading]);
 
     useEffect(() => {
         if (!api) return;

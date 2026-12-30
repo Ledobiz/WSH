@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { verifyEmailPassword } from "@/src/lib/account";
 import { MobileError, clientIp, deviceSchema, handle, ok, readBody } from "@/src/lib/mobile/http";
-import { withinRateLimit } from "@/src/lib/mobile/rate-limit";
+import { TOO_MANY_SIGN_INS_MESSAGE, withinSignInLimit } from "@/src/lib/mobile/rate-limit";
 import { startSession } from "@/src/lib/mobile/sessions";
 
 export const runtime = "nodejs";
@@ -16,12 +16,8 @@ const bodySchema = z.object({
 export const POST = handle(async (req) => {
     const body = await readBody(req, bodySchema);
 
-    const [ipOk, emailOk] = await Promise.all([
-        withinRateLimit(`sign-in:ip:${clientIp(req)}`, 20, 10 * 60),
-        withinRateLimit(`sign-in:email:${body.email.toLowerCase()}`, 10, 15 * 60),
-    ]);
-    if (!ipOk || !emailOk) {
-        throw new MobileError(429, "too_many_attempts", "Too many sign-in attempts. Please wait a few minutes and try again.");
+    if (!(await withinSignInLimit(clientIp(req), body.email))) {
+        throw new MobileError(429, "too_many_attempts", TOO_MANY_SIGN_INS_MESSAGE);
     }
 
     const result = await verifyEmailPassword(body.email, body.password);

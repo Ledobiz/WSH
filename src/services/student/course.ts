@@ -5,6 +5,7 @@
 import { Resend } from "resend";
 import ConfirmationEmail from "@/src/components/emails/ConfirmationEmail";
 import prisma from "@/src/lib/prisma";
+import { clearShowcaseCache } from "@/src/lib/public-cache";
 import { render } from "@react-email/render";
 import { Prisma } from "@prisma/client";
 import { requireAdmin, requireSelf, requireUser, resolveActingUserId } from "@/src/lib/auth-guard";
@@ -965,6 +966,7 @@ export const removeStudentFromCourse = async (userId: string, courseId: string) 
                 where: { id: student.id }
             });
         }, { timeout: 180000, maxWait: 180000 }); // 3 minutes timeout, 3 minutes max wait
+        clearShowcaseCache();
 
         return {
             success: true,

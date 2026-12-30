@@ -62,7 +62,7 @@ const ReviewCard = ({ review, showCourse = true, variant = "default" }: ReviewCa
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Stars rating={review.rating} />
                         <span className="text-xs text-muted-foreground">
-                            {new Date(review.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                            {new Date(review.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}
                         </span>
                     </div>
                 </div>

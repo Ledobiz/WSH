@@ -15,6 +15,7 @@ import CourseCardSkeleton from "@/src/components/website/CourseCardSkeleton";
 import CourseCard from "@/src/components/website/CourseCard";
 import { getTotalLectures } from "@/src/utils/client_functions";
 import ReviewCarousel from "@/src/components/website/ReviewCarousel";
+import type { PublicReview } from "@/src/lib/public-showcase";
 import MobileAppSection from "@/src/components/website/MobileAppSection";
 import { categoryCourses, homepageCourses } from "@/src/services/website/course";
 
@@ -41,7 +42,7 @@ const CategorySkeleton = () => (
     </div>
 );
 
-const Homepage = () => {
+const Homepage = ({ topReviews }: { topReviews: PublicReview[] }) => {
     const [loadingCourses, setLoadingCourses] = useState<boolean>(true);
     const [categories, setCategories] = useState<CategoryInterface[] | null>(null);
     const [loadingCategories, setLoadingCategories] = useState<boolean>(true);
@@ -257,7 +258,7 @@ const Homepage = () => {
                 </div>
             </section>
 
-            <ReviewCarousel />
+            <ReviewCarousel initialReviews={topReviews} />
 
             <MobileAppSection />
 
