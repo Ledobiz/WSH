@@ -2,12 +2,12 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-    MessageCircle, X, ChevronLeft, Search, Sparkles, BookOpen, LifeBuoy,
+    MessageCircle, X, ChevronLeft, Search, Sparkles, BookOpen, LifeBuoy, CircleHelp,
     ArrowRight, Mail, Loader2, GraduationCap, ExternalLink, TrendingUp, Clock, LayoutGrid,
 } from "lucide-react";
 
@@ -74,6 +74,8 @@ const SupportWidget = () => {
     const pathname = usePathname();
 
     const [open, setOpen] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const menuRef = useRef<HTMLDivElement>(null);
     const [stack, setStack] = useState<ViewName[]>(["home"]);
     const [loaded, setLoaded] = useState(false);
     const [loadingData, setLoadingData] = useState(false);
@@ -144,6 +146,23 @@ const SupportWidget = () => {
     const openBrowse = () => { setBrowseCategory(null); go("browse"); };
     const startQuiz = () => { setQuizCategory(null); setQuizBudget(null); go("quiz"); };
 
+    // Close the help menu on an outside click or the Escape key.
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onPointerDown = (e: PointerEvent) => {
+            if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setMenuOpen(false);
+        };
+        document.addEventListener("pointerdown", onPointerDown);
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.removeEventListener("pointerdown", onPointerDown);
+            document.removeEventListener("keydown", onKeyDown);
+        };
+    }, [menuOpen]);
+
     const closeAndReset = () => { setOpen(false); };
 
     if (pathname?.startsWith(courseContentUrl)) return null; // don't overlay the immersive lecture player
@@ -158,20 +177,41 @@ const SupportWidget = () => {
 
     return (
         <>
-            {/* Launchers (hidden while the panel is open; it has its own close button) */}
+            {/* Help button and its menu (hidden while the panel is open; it has its own close button) */}
             {!open && (
-                <div className="fixed bottom-20 right-3 z-50 flex flex-col items-center gap-3">
-                    <a href={supportWhatsappLink} target="_blank" rel="noopener noreferrer" className={launcherClass}>
-                        <span className={`${launcherIconClass} bg-[#25D366] text-white`}>
-                            <WhatsappIcon className="h-8 w-8" />
-                        </span>
-                        <span className={launcherLabelClass}>Chat on Whatsapp</span>
-                    </a>
-                    <button type="button" onClick={() => setOpen(true)} className={launcherClass}>
-                        <span className={`${launcherIconClass} bg-primary text-primary-foreground`}>
-                            <KnowledgebaseIcon />
-                        </span>
-                        <span className={launcherLabelClass}>Search Knowledgebase</span>
+                <div ref={menuRef} className="fixed bottom-20 right-5 z-50">
+                    {menuOpen && (
+                        <div id="help-menu" className="absolute bottom-full left-1/2 -translate-x-1/2 pb-4">
+                            <motion.div
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.18 }}
+                                className="flex w-max flex-col items-center gap-3"
+                            >
+                                <a href={supportWhatsappLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)} className={launcherClass}>
+                                    <span className={`${launcherIconClass} bg-[#25D366] text-white`}>
+                                        <WhatsappIcon className="h-8 w-8" />
+                                    </span>
+                                    <span className={launcherLabelClass}>Chat on Whatsapp</span>
+                                </a>
+                                <button type="button" onClick={() => { setMenuOpen(false); setOpen(true); }} className={launcherClass}>
+                                    <span className={`${launcherIconClass} bg-primary text-primary-foreground`}>
+                                        <KnowledgebaseIcon />
+                                    </span>
+                                    <span className={launcherLabelClass}>Search Knowledgebase</span>
+                                </button>
+                            </motion.div>
+                        </div>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setMenuOpen((o) => !o)}
+                        aria-expanded={menuOpen}
+                        aria-controls="help-menu"
+                        className="flex h-12 w-28 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                    >
+                        {menuOpen ? <X className="h-5 w-5" /> : <CircleHelp className="h-5 w-5" />}
+                        {menuOpen ? "Close" : "Help"}
                     </button>
                 </div>
             )}
