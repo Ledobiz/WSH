@@ -16,8 +16,10 @@ const bodySchema = z.object({
 export const POST = handle(async (req) => {
     const body = await readBody(req, bodySchema);
 
-    const ipOk = await withinRateLimit(`sign-in:ip:${clientIp(req)}`, 20, 10 * 60);
-    const emailOk = await withinRateLimit(`sign-in:email:${body.email.toLowerCase()}`, 10, 15 * 60);
+    const [ipOk, emailOk] = await Promise.all([
+        withinRateLimit(`sign-in:ip:${clientIp(req)}`, 20, 10 * 60),
+        withinRateLimit(`sign-in:email:${body.email.toLowerCase()}`, 10, 15 * 60),
+    ]);
     if (!ipOk || !emailOk) {
         throw new MobileError(429, "too_many_attempts", "Too many sign-in attempts. Please wait a few minutes and try again.");
     }

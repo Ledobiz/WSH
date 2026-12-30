@@ -16,8 +16,10 @@ const bodySchema = z.object({
 export const POST = handle(async (req) => {
     const { email } = await readBody(req, bodySchema);
 
-    const ipOk = await withinRateLimit(`password-code:ip:${clientIp(req)}`, 10, 60 * 60);
-    const emailOk = await withinRateLimit(`password-code:email:${email.toLowerCase()}`, 3, 15 * 60);
+    const [ipOk, emailOk] = await Promise.all([
+        withinRateLimit(`password-code:ip:${clientIp(req)}`, 10, 60 * 60),
+        withinRateLimit(`password-code:email:${email.toLowerCase()}`, 3, 15 * 60),
+    ]);
     if (!ipOk || !emailOk) {
         throw new MobileError(429, "too_many_attempts", "Too many codes asked for. Please wait a few minutes and try again.");
     }
