@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ImageIcon, Play } from "lucide-react";
 import type { PublicPractical } from "@/src/lib/public-showcase";
-import { imageThumb, videoPoster } from "@/src/utils/media";
 import { coursesUrl } from "@/src/utils/url";
 import MediaLightbox, { LightboxItem } from "./MediaLightbox";
 
@@ -21,6 +20,8 @@ const PracticalsGrid = ({ practicals, showCourse = true }: PracticalsGridProps) 
         id: p.id,
         type: p.type,
         url: p.url,
+        poster: p.poster ?? undefined,
+        viewOnly: true,
         caption: `Practical by ${p.studentName}`,
         courseTitle: p.course.title,
         courseHref: `${coursesUrl}/${p.course.slug}`,
@@ -43,22 +44,23 @@ const PracticalsGrid = ({ practicals, showCourse = true }: PracticalsGridProps) 
 const PracticalTile = ({ practical, showCourse, onOpen }: { practical: PublicPractical; showCourse: boolean; onOpen: () => void }) => {
     const [failed, setFailed] = useState(false);
     const isVideo = practical.type === "video";
-    const src = isVideo ? videoPoster(practical.url) : imageThumb(practical.url);
 
     return (
         <button
             type="button"
             onClick={onOpen}
+            onContextMenu={(e) => e.preventDefault()}
             className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             aria-label={`${isVideo ? "Play video" : "View photo"} by ${practical.studentName}${showCourse ? `, ${practical.course.title}` : ""}`}
         >
-            {src && !failed ? (
+            {!failed ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                    src={src}
+                    src={practical.thumb}
                     alt=""
                     loading="lazy"
                     decoding="async"
+                    draggable={false}
                     onError={() => setFailed(true)}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />

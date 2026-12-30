@@ -12,6 +12,7 @@ import CourseCardSkeleton from "@/src/components/website/CourseCardSkeleton";
 import { allCoursesForWebsite } from "@/src/services/website/course";
 import { fetchAllCategories } from "@/src/services/admin/category";
 import ReviewCarousel from "@/src/components/website/ReviewCarousel";
+import type { PublicReview } from "@/src/lib/public-showcase";
 import EmptyState from "@/src/components/website/EmptyState";
 
 type DBCourseInterface = Prisma.CourseGetPayload<{
@@ -34,7 +35,7 @@ const getTotalLectures = (course: DBCourseInterface): number => {
 
 const COURSES_PER_PAGE = 20;
 
-const Courses = () => {
+const Courses = ({ topReviews }: { topReviews: PublicReview[] }) => {
     const searchParams = useSearchParams();
     const pathName = usePathname();
     const { replace } = useRouter();
@@ -298,7 +299,7 @@ const Courses = () => {
                 </div>
             </section>
 
-            <ReviewCarousel />
+            <ReviewCarousel initialReviews={topReviews} />
         </>
     )
 }

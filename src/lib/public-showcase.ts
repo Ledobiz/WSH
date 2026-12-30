@@ -56,7 +56,11 @@ export const PUBLISHED_REVIEW_WHERE = { isApproved: true, isReviewed: true } sat
 
 export interface PublicPractical {
     id: string;
+    /** Addresses on this website; the original file's address is never published. */
     url: string;
+    thumb: string;
+    /** Videos only: the picture shown before playing. */
+    poster: string | null;
     type: "image" | "video";
     createdAt: string;
     studentName: string;

@@ -5,6 +5,7 @@
 import crypto from "crypto";
 import * as z from "zod";
 import prisma from "@/src/lib/prisma";
+import { clearReviewsCache } from "@/src/lib/public-cache";
 import { studentComponentOrder, studentModuleOrder } from "@/src/lib/course-order";
 import { paginateQuery } from "@/src/utils/pagination";
 import { inngest } from "@/src/inngest/client";
@@ -334,6 +335,7 @@ export const replyToCourseReview = async (reviewId: string, replyComment: string
                 replyDate: new Date(),
             }
         });
+        clearReviewsCache();
 
         return {
             success: true,
@@ -359,6 +361,7 @@ export const approveReviewWithoutReply = async (reviewId: string) => {
                 isReviewed: true,
             }
         });
+        clearReviewsCache();
         return {
             success: true,
             message: "The review has been approved successfully. It will now appear on the website.",
@@ -383,6 +386,7 @@ export const markAsReviewedWithoutApproval = async (reviewId: string) => {
                 isReviewed: true,
             }
         });
+        clearReviewsCache();
         return {
             success: true,
             message: "The review has been marked as reviewed. It will not appear on the website.",

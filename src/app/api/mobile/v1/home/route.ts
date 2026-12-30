@@ -50,6 +50,14 @@ export const GET = handle(async (req) => {
         stats: { lessonsDoneThisWeek },
         nextSteps,
         hasCourses: courses.length > 0,
-        practicals: showcase.practicals,
+        // The app shows a still picture of each practical, so a video is sent as its picture.
+        practicals: showcase.practicals.map((p) => ({
+            id: p.id,
+            type: "image" as const,
+            url: new URL(p.poster ?? p.url, req.nextUrl.origin).toString(),
+            createdAt: p.createdAt,
+            studentName: p.studentName,
+            course: p.course,
+        })),
     });
 });
